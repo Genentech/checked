@@ -226,6 +226,21 @@ package name to `env`.
   :   R_CHECKED_INSTALL_OPTS_TO_INHERIT (evaluated if possible, raw
       string otherwise)
 
+- install_cmdargs:
+
+  default:
+
+  :   c("--slave", "--no-save", "--no-restore")
+
+  option:
+
+  :   checked.install_cmdargs
+
+  envvar:
+
+  :   R_CHECKED_INSTALL_CMDARGS (evaluated if possible, raw string
+      otherwise)
+
 ## See also
 
 options getOption Sys.setenv Sys.getenv

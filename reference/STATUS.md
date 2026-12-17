@@ -8,10 +8,6 @@ Check execution status categories
 STATUS
 ```
 
-## Format
-
-An object of class `enum` (inherits from `factor`) of length 4.
-
 ## See also
 
 Other checks:

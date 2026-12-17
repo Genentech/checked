@@ -15,6 +15,14 @@ Checked Options
   (Defaults to `TRUE`, overwritable using option 'checked.proactive_gc'
   or environment variable 'R_CHECKED_PROACTIVE_GC')
 
+- install_cmdargs:
+
+  `character` vector of args passed to the separate R package
+  installation process. (Defaults to
+  `c("--slave", "--no-save", "--no-restore")`, overwritable using option
+  'checked.install_cmdargs' or environment variable
+  'R_CHECKED_INSTALL_CMDARGS')
+
 - results_error_on:
 
   character vector indicating whether R error should be thrown when
@@ -121,4 +129,4 @@ Checked Options
 ## See also
 
 Other documentation:
-[`options()`](https://Genentech.github.io/checked/reference/options.md)
+[`options`](https://Genentech.github.io/checked/reference/options.md)

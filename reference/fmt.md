@@ -35,3 +35,20 @@ fmt(..., g, nodes, task = NULL, .envir = parent.frame(), ansi = TRUE)
 - ansi:
 
   logical whether ansi should be stripped.
+
+## Examples
+
+``` r
+task <- install_task(origin = pkg_origin(
+  package = "pkg",
+  version = package_version("1.2.3"),
+  source = system.file(
+    "example_packages",
+    "exampleGood",
+    package = "checked"
+   )
+))
+
+# Examples for unexported functions are not supported
+# fmt(task = task, "{action} {package} ({version}) from {source}")
+```

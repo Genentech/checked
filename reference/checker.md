@@ -35,7 +35,7 @@ Other checks:
 
 ### Public methods
 
-- [`checker$new()`](#method-checker-new)
+- [`checker$new()`](#method-checker-initialize)
 
 - [`checker$active_processes()`](#method-checker-active_processes)
 
@@ -55,7 +55,7 @@ Other checks:
 
 ------------------------------------------------------------------------
 
-### Method `new()`
+### `checker$new()`
 
 Initialize a new check design
 
@@ -128,7 +128,7 @@ checker.
 
 ------------------------------------------------------------------------
 
-### Method `active_processes()`
+### `checker$active_processes()`
 
 Get Active Processes list
 
@@ -138,7 +138,7 @@ Get Active Processes list
 
 ------------------------------------------------------------------------
 
-### Method `failed_tasks()`
+### `checker$failed_tasks()`
 
 Get Failed Tasks list
 
@@ -148,7 +148,7 @@ Get Failed Tasks list
 
 ------------------------------------------------------------------------
 
-### Method `terminate()`
+### `checker$terminate()`
 
 Kill All Active Design Processes
 
@@ -160,7 +160,7 @@ Immediately terminates all the active processes.
 
 ------------------------------------------------------------------------
 
-### Method [`step()`](https://rdrr.io/r/stats/step.html)
+### `checker$step()`
 
 Fill Available Processes with Tasks
 
@@ -174,7 +174,7 @@ A logical value, indicating whether processes are actively running.
 
 ------------------------------------------------------------------------
 
-### Method `start_next_task()`
+### `checker$start_next_task()`
 
 Start Next Task
 
@@ -189,7 +189,7 @@ was spawned, or `-1` if all tasks have finished.
 
 ------------------------------------------------------------------------
 
-### Method `is_done()`
+### `checker$is_done()`
 
 Check if checks are done
 
@@ -201,7 +201,7 @@ Checks whether all the scheduled tasks were successfully executed.
 
 ------------------------------------------------------------------------
 
-### Method `tasks()`
+### `checker$tasks()`
 
 Tasks
 
@@ -214,7 +214,7 @@ vector of primary classes
 
 ------------------------------------------------------------------------
 
-### Method `clone()`
+### `checker$clone()`
 
 The objects of this class are cloneable with this method.
 

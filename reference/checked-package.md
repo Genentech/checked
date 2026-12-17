@@ -21,6 +21,9 @@ Useful links:
 
 Authors:
 
+- Szymon Maksymiuk <sz.maksymiuk@gmail.com>
+  ([ORCID](https://orcid.org/0000-0002-3120-1601))
+
 - Doug Kelkhoff <doug.kelkhoff@gmail.com>
   ([ORCID](https://orcid.org/0009-0003-7845-4061))
 

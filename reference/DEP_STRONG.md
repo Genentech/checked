@@ -7,7 +7,3 @@ Strong dependencies categories
 ``` r
 DEP_STRONG
 ```
-
-## Format
-
-An object of class `enum` (inherits from `factor`) of length 3.
