@@ -17,7 +17,7 @@ install_process <- R6::R6Class(
       if (!dir.exists(lib)) dir.create(lib, recursive = TRUE)
       private$package <- pkgs
       self$log <- log
-      env <- isolate_libs_env(env)
+      env <- isolate_libs_env(env, libpaths = libpaths)
       cmdargs <- options::opt("install_cmdargs")
       hooks <- if (any(c("--vanilla", "--no-init-file") %in% cmdargs)) {
         callr::r_process_options()$load_hook
@@ -153,16 +153,32 @@ is_install_failure_warning <- function(w) {
 #' (and the ones under `R_HOME`, which are always used by R).
 #'
 #' Setting these variables to an empty value is not enough as R treats them as
-#' unset and falls back to the defaults, hence they are pointed to a directory
-#' that never exists, which R silently drops from the library paths.
+#' unset and falls back to the defaults, hence what is not allowed is pointed
+#' to a directory that never exists, which R silently drops from the library
+#' paths.
+#'
+#' `callr` hands the libraries to the subprocess through `R_LIBS_USER` as well
+#' (but only if it is not set already) and processes started by the subprocess,
+#' like the `R CMD INSTALL` of `utils::install.packages()`, rely on it: on
+#' Windows they do not find dependencies which are not in the library they
+#' install to otherwise. So when libraries are given, `R_LIBS_USER` is set to
+#' exactly these, as `callr` would have done, and not to a void directory.
 #'
 #' @param env named `character` vector of environment variables.
-#' @return `env` with `R_LIBS_USER` and `R_LIBS_SITE` set to a non-existing
-#'   directory.
+#' @param libpaths `character` vector of libraries the process is allowed to
+#'   use, or `NULL` if it is set up elsewhere (e.g. through `libpath` of
+#'   `rcmdcheck`) and it is only to be made sure nothing else leaks.
+#' @return `env` with `R_LIBS_USER` set to `libpaths`, or to a non-existing
+#'   directory, and `R_LIBS_SITE` set to a non-existing directory.
 #'
 #' @keywords internal
-isolate_libs_env <- function(env = NULL) {
+isolate_libs_env <- function(env = NULL, libpaths = NULL) {
   void <- file.path(tempdir(), "checked-no-library")
-  env <- c(env, c("R_LIBS_USER" = void, "R_LIBS_SITE" = void))
+  user <- if (length(libpaths) > 0L) {
+    paste(libpaths, collapse = .Platform$path.sep)
+  } else {
+    void
+  }
+  env <- c(env, c("R_LIBS_USER" = user, "R_LIBS_SITE" = void))
   env[!duplicated(names(env), fromLast = TRUE)]
 }

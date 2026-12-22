@@ -9,6 +9,20 @@ test_that("isolate_libs_env points user and site libraries to a void directory",
     names(isolate_libs_env(NULL)),
     c("R_LIBS_USER", "R_LIBS_SITE")
   )
+
+  # libraries which are given are what the user library is set to (callr does
+  # so by default, and what the process spawns relies on it), the site library
+  # is never given
+  env <- isolate_libs_env(
+    c("R_LIBS_USER" = "/parent/user-lib"),
+    libpaths = c("/a/lib", "/b/lib")
+  )
+  expect_identical(
+    env[["R_LIBS_USER"]],
+    paste(c("/a/lib", "/b/lib"), collapse = .Platform$path.sep)
+  )
+  expect_false(dir.exists(env[["R_LIBS_SITE"]]))
+  expect_identical(sum(names(env) == "R_LIBS_USER"), 1L)
 })
 
 # Builds a package which imports `leaked`, a package which exists only in a
