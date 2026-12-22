@@ -446,3 +446,45 @@ logs_text <- function(dir) {
     collapse = "\n"
   )
 }
+
+#' What an installation subprocess, and a process it starts, can see
+#'
+#' Runs the subprocess set up as `install_process` does it and reports library
+#' paths and the variables which decide them, as seen by the subprocess itself
+#' and by an R process started from it (like `R CMD INSTALL` is). To be added to
+#' failure messages, as this is what is needed to understand why a dependency
+#' was (not) found.
+#' @noRd
+explain_install_env <- function(libpaths) {
+  opt <- function(x) options::opt(x, env = "checked")
+  res <- tryCatch(
+    callr::r(
+      function() {
+        rscript <- file.path(R.home("bin"), "Rscript")
+        started <- function(args) {
+          tryCatch(
+            system2(rscript, args, stdout = TRUE, stderr = TRUE),
+            error = conditionMessage
+          )
+        }
+        vars <- c("R_LIBS", "R_LIBS_USER", "R_LIBS_SITE", "R_ENVIRON", "R_PROFILE")
+        list(
+          libPaths = .libPaths(),
+          vars = Sys.getenv(vars),
+          install_packages_R_LIBS = utils:::.R_LIBS(),
+          started_libPaths = started(c("-e", shQuote("cat(.libPaths(), sep = '|')"))),
+          started_vars = started(c(
+            "-e", shQuote("cat(Sys.getenv(c('R_LIBS', 'R_LIBS_USER', 'R_LIBS_SITE')), sep = '|')")
+          ))
+        )
+      },
+      libpath = libpaths,
+      env = isolate_libs_env(opt("install_envvars")),
+      system_profile = opt("install_system_profile"),
+      user_profile = opt("install_user_profile"),
+      cmdargs = opt("install_cmdargs")
+    ),
+    error = conditionMessage
+  )
+  paste(utils::capture.output(utils::str(res)), collapse = "\n")
+}

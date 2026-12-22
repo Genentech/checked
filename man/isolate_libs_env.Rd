@@ -4,18 +4,14 @@
 \alias{isolate_libs_env}
 \title{Isolate library search path of a subprocess}
 \usage{
-isolate_libs_env(env = NULL, libpaths = NULL)
+isolate_libs_env(env = NULL)
 }
 \arguments{
 \item{env}{named \code{character} vector of environment variables.}
-
-\item{libpaths}{\code{character} vector of libraries the process is allowed to
-use, or \code{NULL} if it is set up elsewhere (e.g. through \code{libpath} of
-\code{rcmdcheck}) and it is only to be made sure nothing else leaks.}
 }
 \value{
-\code{env} with \code{R_LIBS_USER} set to \code{libpaths}, or to a non-existing
-directory, and \code{R_LIBS_SITE} set to a non-existing directory.
+\code{env} with \code{R_LIBS_USER} and \code{R_LIBS_SITE} set to a non-existing
+directory.
 }
 \description{
 R builds the library search path from, among others, \code{R_LIBS},
@@ -28,15 +24,7 @@ requires that a task can see only the libraries it was explicitly given
 }
 \details{
 Setting these variables to an empty value is not enough as R treats them as
-unset and falls back to the defaults, hence what is not allowed is pointed
-to a directory that never exists, which R silently drops from the library
-paths.
-
-\code{callr} hands the libraries to the subprocess through \code{R_LIBS_USER} as well
-(but only if it is not set already) and processes started by the subprocess,
-like the \verb{R CMD INSTALL} of \code{utils::install.packages()}, rely on it: on
-Windows they do not find dependencies which are not in the library they
-install to otherwise. So when libraries are given, \code{R_LIBS_USER} is set to
-exactly these, as \code{callr} would have done, and not to a void directory.
+unset and falls back to the defaults, hence they are pointed to a directory
+that never exists, which R silently drops from the library paths.
 }
 \keyword{internal}

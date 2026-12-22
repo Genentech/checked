@@ -9,20 +9,6 @@ test_that("isolate_libs_env points user and site libraries to a void directory",
     names(isolate_libs_env(NULL)),
     c("R_LIBS_USER", "R_LIBS_SITE")
   )
-
-  # libraries which are given are what the user library is set to (callr does
-  # so by default, and what the process spawns relies on it), the site library
-  # is never given
-  env <- isolate_libs_env(
-    c("R_LIBS_USER" = "/parent/user-lib"),
-    libpaths = c("/a/lib", "/b/lib")
-  )
-  expect_identical(
-    env[["R_LIBS_USER"]],
-    paste(c("/a/lib", "/b/lib"), collapse = .Platform$path.sep)
-  )
-  expect_false(dir.exists(env[["R_LIBS_SITE"]]))
-  expect_identical(sum(names(env) == "R_LIBS_USER"), 1L)
 })
 
 # Builds a package which imports `leaked`, a package which exists only in a
@@ -87,8 +73,49 @@ test_that("install_process does not see libraries it was not given", {
   p$wait()
   expect_true(
     dir.exists(file.path(tmp, "lib2", "targetpkg")),
-    info = paste(readLines(file.path(tmp, "install2.log")), collapse = "\n")
+    info = paste(
+      paste(readLines(file.path(tmp, "install2.log")), collapse = "\n"),
+      "--- what the subprocess sees:",
+      explain_install_env(c(file.path(tmp, "lib2"), leaked_lib, .Library)),
+      sep = "\n"
+    )
   )
+})
+
+test_that("install_process ignores libraries named in the user Renviron", {
+  skip_on_cran()
+  # `R CMD INSTALL`, which installation is run with, is a new R process which
+  # reads the user level Renviron file. It must not be able to add a library
+  # which the task was not given (nor to replace the ones it was).
+  tmp <- withr::local_tempdir()
+  leaked_lib <- file.path(tmp, "leaked_lib")
+  dir.create(leaked_lib)
+  leaked <- make_pkg_importing(tmp, "leakedpkg", NULL)
+  callr::rcmd_safe("INSTALL", c("-l", leaked_lib, leaked))
+  target <- make_pkg_importing(tmp, "targetpkg", "leakedpkg")
+
+  installed_with <- function(renviron_line, name) {
+    renviron <- file.path(tmp, paste0(name, ".Renviron"))
+    writeLines(renviron_line, renviron)
+    lib <- file.path(tmp, paste0("lib-", name))
+    withr::with_envvar(c(R_ENVIRON_USER = renviron), {
+      p <- install_process$new(
+        target,
+        lib = lib,
+        libpaths = c(lib, .Library),
+        repos = NULL,
+        type = "source",
+        dependencies = FALSE,
+        log = file.path(tmp, paste0(name, ".log"))
+      )
+      p$wait()
+    })
+    dir.exists(file.path(lib, "targetpkg"))
+  }
+
+  path <- gsub("\\\\", "/", leaked_lib)
+  expect_false(installed_with(paste0("R_LIBS_USER=", path), "user"))
+  expect_false(installed_with(paste0("R_LIBS=", path), "libs"))
 })
 
 test_that("check_dependencies and as_pkg_dependencies accept all documented input", { # nolint

@@ -1,5 +1,9 @@
 # checked 0.9.0
 
+* Installation no longer lets the user level `.Renviron` add libraries (via
+  `R_LIBS_USER` or `R_LIBS`) to the `R CMD INSTALL` it runs, which could make
+  a package installable with libraries it was not given.
+
 * `lib_path_isolated()` gains `name`: tasks with the same name share an
   isolation level, that is a library. The package under test is installed to
   levels `dev-<hash>` and `release-<hash>`, together with the packages which
