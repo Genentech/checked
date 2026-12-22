@@ -5,6 +5,16 @@
 # for any other repository. Tests which really install packages build the
 # tarballs themselves.
 
+#' URL of a local directory, which works on Windows too
+#'
+#' `file://` has to be followed by an absolute path starting with a slash, which
+#' a Windows path (`C:\\dir`) does not, so a third slash is needed there.
+#' @noRd
+file_url <- function(path) {
+  path <- gsub("\\\\", "/", normalizePath(path, mustWork = FALSE))
+  paste0("file://", if (startsWith(path, "/")) "" else "/", path)
+}
+
 description_fields <- function(
   package,
   version = "1.0.0",
@@ -52,7 +62,7 @@ local_repo <- function(pkgs, .local_envir = parent.frame()) {
   )
 
   withr::local_options(list(pkgType = "source"), .local_envir = .local_envir)
-  paste0("file://", root)
+  file_url(root)
 }
 
 #' Create a source package (DESCRIPTION only, or fully installable)

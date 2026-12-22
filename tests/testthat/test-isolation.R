@@ -98,7 +98,7 @@ test_that("fetch_package_source never leaves partial downloads behind", {
   dest <- withr::local_tempdir()
   expect_error(
     suppressWarnings(fetch_package_source(
-      paste0("file://", file.path(dest, "does-not-exist_1.0.0.tar.gz")),
+      file_url(file.path(dest, "does-not-exist_1.0.0.tar.gz")),
       dest
     )),
     "Failed to download"
@@ -111,7 +111,7 @@ test_that("fetch_package_source never leaves partial downloads behind", {
   out <- file.path(dest, "out")
   dir.create(out)
   res <- fetch_package_source(
-    paste0("file://", file.path(src, "pkg_1.0.0.tar.gz")),
+    file_url(file.path(src, "pkg_1.0.0.tar.gz")),
     out
   )
   expect_true(file.exists(res))

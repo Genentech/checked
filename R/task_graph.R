@@ -59,14 +59,32 @@ task_graph.task <- function(
 
   E(g_dep)$relation <- RELATION$dep
   E(g_dep)$type <- DEP[E(g_dep)$type]
-  # Installation of a package is part of the plan if it is given to the task
-  # (e.g. a package under development to be checked against), and it is always
-  # preferred to what would be derived from the repositories.
-  pinned <- c(if (inherits(x, "install_task")) list(x), pinned)
+  # Pinned tasks
+  #
+  # Some installations are already decided by the plan, e.g. the version of
+  # a package under test (development or release) which a reverse dependency
+  # is checked against. Such an install task is "pinned": whenever its package
+  # shows up in this dependency graph, directly or through other packages, the
+  # vertex holds that very task instead of one derived from the repositories.
+  # Otherwise a second, repository version of the package would be installed,
+  # to the shared library, and packages needing it would be built against it
+  # instead of the pinned one. It has to be the same task object, as vertices
+  # are matched by names, which are hashes of the whole task.
+  #
+  # Pinning has two more consequences, handled below:
+  #   * what a pinned package depends on is up to the plan, not to the metadata
+  #     of the repositories (which describes another version of it),
+  #   * packages which have to be built against it share its isolation level.
+  #
+  # If `x` is an install task it is pinned itself, but, as the root of this
+  # graph, it is the one whose dependencies are what the graph is made of.
+  is_install_root <- inherits(x, "install_task")
+  root_package <- if (is_install_root) package(x) else character(0L)
+  pinned <- c(if (is_install_root) list(x), pinned)
   pinned_packages <- vcapply(pinned, package)
 
   V(g_dep)$task <- lapply(V(g_dep)$name, function(p) {
-    if (endsWith(p, "-root") || (inherits(x, "install_task") && p == package(x))) { # nolint
+    if (endsWith(p, "-root") || p %in% root_package) {
       x
     } else if (p %in% pinned_packages) {
       pinned[[match(p, pinned_packages)]]
@@ -76,15 +94,15 @@ task_graph.task <- function(
     }
   })
 
-  # What a pinned package depends on is up to the plan, not to the metadata of
-  # the repository, which describes another version of it (a development
-  # version can depend on something else than the released one). Only what
-  # depends on it is of interest here.
-  for (pin in setdiff(pinned_packages, if (inherits(x, "install_task")) package(x))) { # nolint
-    v <- match(pin, V(g_dep)$name)
-    if (!is.na(v)) {
-      g_dep <- igraph::delete_edges(g_dep, igraph::incident(g_dep, v, mode = "out"))
-    }
+  # Pinned packages other than the root are leaves of this graph: only what
+  # depends on them is of interest, not what the repository says they depend on.
+  leaf_packages <- setdiff(pinned_packages, root_package)
+  for (leaf_package in leaf_packages) {
+    leaf <- match(leaf_package, V(g_dep)$name)
+    if (is.na(leaf)) next
+
+    dependency_edges <- igraph::incident(g_dep, leaf, mode = "out")
+    g_dep <- igraph::delete_edges(g_dep, dependency_edges)
   }
 
   # packages which have to be built against a pinned one share its isolation

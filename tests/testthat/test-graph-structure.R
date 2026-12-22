@@ -398,3 +398,30 @@ test_that("packages built against a package in a named level share its level", {
   soft_tasks <- inherit_isolation_level(g_soft, list(pin))
   expect_null(soft_tasks[[match("dep_x", pkgs)]]$lib$name)
 })
+
+test_that("check of a package and its installation are separate tasks", {
+  # rv_loop is checked, and also has to be installed for qq, which it suggests
+  # and which imports it. The check and the installation are the same package,
+  # so they stay apart only thanks to the root of the check being marked.
+  setup <- universe_setup(extra = list(
+    rv_loop = list(imports = "tgt", suggests = "qq"),
+    qq = list(imports = "rv_loop")
+  ))
+  rec <- local_fake_tasks(instant = TRUE)
+  ck <- universe_checker(setup = setup, revdeps = "rv_loop")
+  g <- ck$graph
+  expect_valid_task_graph(g)
+
+  expect_length(graph_nodes(g, "check", "rv_loop"), 2L)
+  expect_length(graph_nodes(g, "install", "rv_loop"), 1L)
+  expect_length(graph_nodes(g, "install", "qq"), 1L)
+
+  # qq waits for the installation of rv_loop, not for its check
+  qq <- graph_nodes(g, "install", "qq")
+  needs <- igraph::neighbors(g, qq, mode = "out")$name
+  expect_true(graph_nodes(g, "install", "rv_loop") %in% needs)
+  expect_false(any(graph_nodes(g, "check", "rv_loop") %in% needs))
+
+  while (!ck$is_done()) ck$step()
+  expect_true(ck$is_done())
+})

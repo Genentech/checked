@@ -21,7 +21,7 @@ build_repo <- function(env = parent.frame()) {
     callr::rcmd_safe("build", c("--no-build-vignettes", path), wd = contrib)
   }
   tools::write_PACKAGES(contrib, type = "source")
-  paste0("file://", root)
+  file_url(root)
 }
 
 install_into <- function(path, lib) {

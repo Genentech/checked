@@ -75,7 +75,7 @@ resolve_path <- function(path) {
       rest <- c(basename(p), rest)
       p <- dirname(p)
     }
-    do.call(file.path, as.list(c(normalizePath(p), rest)))
+    do.call(file.path, as.list(c(normalizePath(p, winslash = "/"), rest)))
   }, character(1L), USE.NAMES = FALSE)
 }
 
