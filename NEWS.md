@@ -1,8 +1,11 @@
 # checked 0.9.0
 
-* Installation no longer lets the user level `.Renviron` add libraries (via
-  `R_LIBS_USER` or `R_LIBS`) to the `R CMD INSTALL` it runs, which could make
-  a package installable with libraries it was not given.
+* Processes which installation starts (`R CMD INSTALL`) no longer read the user
+  level `.Renviron` and profile, nor the site level files inherited from an
+  outer process (like `callr` started by `rcmdcheck`). They could add libraries
+  a task was not given (via `R_LIBS_USER`, `R_LIBS` or `.libPaths()`), or reset
+  the ones it was given, which made installs from source directories fail with
+  "dependency is not available" when run within `R CMD check` on Windows.
 
 * `lib_path_isolated()` gains `name`: tasks with the same name share an
   isolation level, that is a library. The package under test is installed to

@@ -32,13 +32,21 @@ install_process <- R6::R6Class(
           # we make sure it is always set properly
           .libPaths(libpaths)
           # `utils::install.packages()` runs `R CMD INSTALL`, which is a new
-          # R process that reads the user level Renviron file (`~/.Renviron`).
-          # It can name libraries (`R_LIBS_USER`, `R_LIBS`) which the task is
-          # not allowed to use, or replace the ones it was given, so what
-          # it reads is an empty file.
-          empty_renviron <- tempfile("checked-empty-renviron")
-          file.create(empty_renviron)
-          Sys.setenv(R_ENVIRON_USER = empty_renviron)
+          # R process, and it starts as any R does: reading Renviron and profile
+          # files, which can name libraries (`R_LIBS_USER`, `R_LIBS`,
+          # `.libPaths()`) which the task is not allowed to use, or replace the
+          # ones it was given. Which files are read is up to the environment this
+          # process inherited, e.g. user's `~/.Renviron`, or the site files
+          # of an outer `callr` process (`R_ENVIRON`, `R_PROFILE`), as when
+          # run within `R CMD check` started by `rcmdcheck`. Hence the user
+          # level files are empty and the site level ones are the default ones.
+          empty_startup_file <- tempfile("checked-empty-startup")
+          file.create(empty_startup_file)
+          Sys.setenv(
+            R_ENVIRON_USER = empty_startup_file,
+            R_PROFILE_USER = empty_startup_file
+          )
+          Sys.unsetenv(c("R_ENVIRON", "R_PROFILE"))
           invisible(capture.output(withCallingHandlers(
             utils::install.packages(..., quiet = FALSE, verbose = TRUE),
             warning = function(w) {

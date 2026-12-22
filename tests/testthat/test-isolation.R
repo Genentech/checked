@@ -118,6 +118,63 @@ test_that("install_process ignores libraries named in the user Renviron", {
   expect_false(installed_with(paste0("R_LIBS=", path), "libs"))
 })
 
+test_that("install_process is not affected by startup files it inherited", {
+  skip_on_cran()
+  # Processes which start this one (e.g. `callr`, which `rcmdcheck` runs
+  # `R CMD check` with) leave site level startup files in the environment, and
+  # R which `R CMD INSTALL` starts reads them. They must neither remove the
+  # libraries the task was given, nor add the ones it was not.
+  tmp <- withr::local_tempdir()
+  dep_lib <- file.path(tmp, "dep_lib")
+  other_lib <- file.path(tmp, "other_lib")
+  hidden_lib <- file.path(tmp, "hidden_lib")
+  vapply(c(dep_lib, other_lib, hidden_lib), dir.create, logical(1L))
+  callr::rcmd_safe("INSTALL", c("-l", dep_lib, make_pkg_importing(tmp, "deppkg", NULL)))
+  callr::rcmd_safe("INSTALL", c("-l", hidden_lib, make_pkg_importing(tmp, "hiddenpkg", NULL)))
+  needs_dep <- make_pkg_importing(tmp, "needsdep", "deppkg")
+  needs_hidden <- make_pkg_importing(tmp, "needshidden", "hiddenpkg")
+
+  slash <- function(x) gsub("\\\\", "/", x)
+  write_startup <- function(name, lines) {
+    path <- file.path(tmp, name)
+    writeLines(lines, path)
+    path
+  }
+  # replaces the libraries, as the files of an outer callr process do
+  site_profile <- write_startup(
+    "site-profile.R", sprintf('.libPaths(c("%s"))', slash(other_lib))
+  )
+  site_renviron <- write_startup(
+    "site.Renviron", sprintf('R_LIBS="%s"', slash(other_lib))
+  )
+  # adds a library, as the profile of a user can
+  user_profile <- write_startup(
+    "user-profile.R", sprintf('.libPaths(c("%s", .libPaths()))', slash(hidden_lib))
+  )
+
+  installs <- function(pkg, name, vars, libs) {
+    lib <- file.path(tmp, paste0("lib-", name))
+    withr::with_envvar(vars, {
+      p <- install_process$new(
+        pkg,
+        lib = lib,
+        libpaths = c(lib, libs, .Library),
+        repos = NULL,
+        type = "source",
+        dependencies = FALSE,
+        log = file.path(tmp, paste0(name, ".log"))
+      )
+      p$wait()
+    })
+    dir.exists(file.path(lib, basename(pkg)))
+  }
+
+  expect_true(installs(needs_dep, "clean", c(), dep_lib))
+  expect_true(installs(needs_dep, "siteprofile", c(R_PROFILE = site_profile), dep_lib)) # nolint
+  expect_true(installs(needs_dep, "siterenviron", c(R_ENVIRON = site_renviron), dep_lib)) # nolint
+  expect_false(installs(needs_hidden, "userprofile", c(R_PROFILE_USER = user_profile), dep_lib)) # nolint
+})
+
 test_that("check_dependencies and as_pkg_dependencies accept all documented input", { # nolint
   expect_identical(check_dependencies("all"), as.character(unlist(DEP)))
   expect_identical(check_dependencies(TRUE), as.character(unlist(DEP)))
