@@ -1,5 +1,11 @@
 # checked 0.9.0
 
+* Log of each installation has `[checked]` records of what the installation
+  could see: the package, the library installed to, library paths of the install
+  process and `R_LIBS` handed to `R CMD INSTALL`, followed (at the end) by the
+  library paths each R process started by `R CMD INSTALL` really had at its
+  start. They are written also when the installation fails.
+
 * Processes which installation starts (`R CMD INSTALL`) no longer read the user
   level `.Renviron` and profile, nor the site level files inherited from an
   outer process (like `callr` started by `rcmdcheck`). They could add libraries

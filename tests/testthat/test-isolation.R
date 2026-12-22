@@ -11,6 +11,17 @@ test_that("isolate_libs_env points user and site libraries to a void directory",
   )
 })
 
+# Library paths (names of directories) which each R process, which
+# `R CMD INSTALL` started, had at its start, as recorded in the install log
+recorded_libs <- function(log) {
+  lines <- readLines(log, warn = FALSE)
+  header <- grep("^\\[checked\\] R processes started by R CMD INSTALL", lines)
+  if (length(header) != 1L) return(list())
+  rows <- lines[(header + 1L):length(lines)]
+  rows <- sub("^\\[checked\\]   ", "", rows[startsWith(rows, "[checked]   ")])
+  lapply(strsplit(sub("^.* [|] ", "", rows), "|", fixed = TRUE), basename)
+}
+
 # Builds a package which imports `leaked`, a package which exists only in a
 # library which is NOT passed to the install process.
 make_pkg_importing <- function(dir, name, imports) {
@@ -173,6 +184,67 @@ test_that("install_process is not affected by startup files it inherited", {
   expect_true(installs(needs_dep, "siteprofile", c(R_PROFILE = site_profile), dep_lib)) # nolint
   expect_true(installs(needs_dep, "siterenviron", c(R_ENVIRON = site_renviron), dep_lib)) # nolint
   expect_false(installs(needs_hidden, "userprofile", c(R_PROFILE_USER = user_profile), dep_lib)) # nolint
+
+  # what the R processes of the installation had is in the log, and it is the
+  # truth: the libraries given, with nothing replaced by the inherited files and
+  # nothing added
+  seen <- function(name) {
+    processes <- recorded_libs(file.path(tmp, paste0(name, ".log")))
+    expect_gt(length(processes), 0L)
+    processes
+  }
+  for (name in c("clean", "siteprofile", "siterenviron")) {
+    for (libs in seen(name)) {
+      expect_true("dep_lib" %in% libs, info = name)
+      expect_false(any(c("other_lib", "hidden_lib") %in% libs), info = name)
+    }
+  }
+  for (libs in seen("userprofile")) {
+    expect_false("hidden_lib" %in% libs)
+  }
+})
+
+test_that("install_process logs which libraries the installation can see", {
+  skip_on_cran()
+  tmp <- withr::local_tempdir()
+  dep_lib <- file.path(tmp, "dep_lib")
+  lib <- file.path(tmp, "lib")
+  dir.create(dep_lib)
+  callr::rcmd_safe("INSTALL", c("-l", dep_lib, make_pkg_importing(tmp, "deppkg", NULL)))
+  target <- make_pkg_importing(tmp, "needsdep", "deppkg")
+  log <- file.path(tmp, "install.log")
+  p <- install_process$new(
+    target, lib = lib, libpaths = c(lib, dep_lib, .Library),
+    repos = NULL, type = "source", dependencies = FALSE, log = log
+  )
+  p$wait()
+
+  lines <- readLines(log, warn = FALSE)
+  record <- function(what) {
+    line <- grep(paste0("^\\[checked\\] ", what, ": "), lines, value = TRUE)
+    expect_length(line, 1L)
+    sub("^[^:]*: ", "", line)
+  }
+
+  expect_match(record("installing"), "needsdep$")
+  expect_identical(basename(record("install library")), "lib")
+  for (what in c(
+    "library paths of the install process",
+    "R_LIBS of R CMD INSTALL"
+  )) {
+    paths <- basename(strsplit(record(what), "|", fixed = TRUE)[[1]])
+    expect_identical(paths[1:2], c("lib", "dep_lib"), info = what)
+  }
+
+  # R processes which R CMD INSTALL started, all of which can load the
+  # dependency from where it is, and the one which loads the installed
+  # package (testing that it can be loaded) has the library of the installation
+  processes <- recorded_libs(log)
+  expect_gte(length(processes), 2L)
+  expect_true(all(vapply(processes, function(p) "dep_lib" %in% p, logical(1L))))
+  expect_true(all(vapply(processes, function(p) "lib" %in% p, logical(1L))))
+  # the log is written before the installation, so it is there when it fails
+  expect_true(which(startsWith(lines, "[checked] installing")) < which(grepl("installing \\*source\\*", lines))) # nolint
 })
 
 test_that("check_dependencies and as_pkg_dependencies accept all documented input", { # nolint

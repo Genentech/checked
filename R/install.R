@@ -42,11 +42,60 @@ install_process <- R6::R6Class(
           # level files are empty and the site level ones are the default ones.
           empty_startup_file <- tempfile("checked-empty-startup")
           file.create(empty_startup_file)
-          Sys.setenv(
-            R_ENVIRON_USER = empty_startup_file,
-            R_PROFILE_USER = empty_startup_file
-          )
+          Sys.setenv(R_ENVIRON_USER = empty_startup_file)
           Sys.unsetenv(c("R_ENVIRON", "R_PROFILE"))
+
+          # Record what the installation can see, in the log of the installation.
+          # Which libraries a package is installed with decides, e.g., which
+          # version of a dependency it is loaded and built against, so it has to
+          # be possible to check it afterwards. What is logged is what this
+          # process was given and, as it is not necessarily the same, what each R
+          # process which `R CMD INSTALL` starts (it starts a few) really had:
+          # they run a startup profile, which writes their library paths to a
+          # file, which is added to the log at the end.
+          record_file <- tempfile("checked-libs-record")
+          record_hook <- tempfile("checked-libs-hook")
+          writeLines(
+            c(
+              "local({",
+              "  f <- Sys.getenv('CHECKED_LIBS_RECORD')",
+              "  if (nzchar(f)) cat(",
+              "    sprintf(",
+              "      '%s | %s\\n',",
+              "      paste(utils::head(commandArgs()[-1L], 3L), collapse = ' '),",
+              "      paste(.libPaths(), collapse = '|')",
+              "    ),",
+              "    file = f, append = TRUE",
+              "  )",
+              "})"
+            ),
+            record_hook
+          )
+          Sys.setenv(R_PROFILE_USER = record_hook, CHECKED_LIBS_RECORD = record_file)
+          local({
+            record <- function(what, value) {
+              cat(
+                sprintf("[checked] %s: %s\n", what, paste(value, collapse = "|"))
+              )
+            }
+            args <- list(...)
+            libp <- .libPaths()
+            libp <- libp[!libp %in% .Library]
+            record("installing", args[[1L]])
+            record("install library", args$lib)
+            record("library paths of the install process", .libPaths())
+            record("R_LIBS of R CMD INSTALL", libp)
+          })
+          on.exit(
+            if (file.exists(record_file)) {
+              cat(
+                "[checked] R processes started by R CMD INSTALL",
+                "(arguments | library paths at their start):\n"
+              )
+              cat(paste0("[checked]   ", readLines(record_file, warn = FALSE)), sep = "\n")
+            },
+            add = TRUE
+          )
           invisible(capture.output(withCallingHandlers(
             utils::install.packages(..., quiet = FALSE, verbose = TRUE),
             warning = function(w) {
