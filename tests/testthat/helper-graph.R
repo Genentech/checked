@@ -431,3 +431,18 @@ status_of <- function(ck, nodes) {
   )
 }
 
+
+#' Text of all the files in `dir` (e.g. installation logs), to explain failures
+#'
+#' Installations run in subprocesses, so when one fails the only trace of why
+#' is its log, which is not shown by the test report unless it is asked for.
+#' @noRd
+logs_text <- function(dir) {
+  files <- list.files(dir, recursive = TRUE, full.names = TRUE)
+  paste(
+    vapply(files, function(f) {
+      paste0("--- ", basename(f), "\n", paste(readLines(f, warn = FALSE), collapse = "\n"))
+    }, character(1L)),
+    collapse = "\n"
+  )
+}

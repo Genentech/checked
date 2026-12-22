@@ -77,8 +77,9 @@ test_that("real installs stay in checker libraries and use only allowed ones", {
   )
   run(ck, reporter = NULL)
 
-  expect_true(ck$is_done())
-  expect_length(ck$failed_tasks(), 0L)
+  logs <- logs_text(file.path(output, "logs"))
+  expect_true(ck$is_done(), info = logs)
+  expect_true(length(ck$failed_tasks()) == 0L, info = logs)
 
   # everything which was installed went to libraries of the checker...
   libs <- list.dirs(file.path(output, "libs"), recursive = FALSE)
@@ -89,7 +90,7 @@ test_that("real installs stay in checker libraries and use only allowed ones", {
   )
   isolated <- libs[startsWith(basename(libs), "tgt-")]
   expect_length(isolated, 1L)
-  expect_identical(lib_state(isolated), c(tgt = "2.0.0"))
+  expect_identical(lib_state(isolated), c(tgt = "2.0.0"), info = logs)
 
   # ...and nothing else was touched: stale depA is still where it was
   expect_identical(lib_fingerprint(site), site_before)
@@ -123,7 +124,10 @@ test_that("a package needing a library which is not allowed fails to install", {
 
   # what it needs is reachable only through variables of the session, so the
   # installation must fail instead of quietly using it
-  expect_length(ck$failed_tasks(), 1L)
+  expect_true(
+    length(ck$failed_tasks()) == 1L,
+    info = logs_text(file.path(output, "logs"))
+  )
   libs <- list.dirs(file.path(output, "libs"), recursive = FALSE)
   expect_false(any(file.exists(file.path(libs, "leaky"))))
   log <- list.files(

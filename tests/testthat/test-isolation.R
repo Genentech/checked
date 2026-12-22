@@ -71,7 +71,10 @@ test_that("install_process does not see libraries it was not given", {
     log = file.path(tmp, "install2.log")
   )
   p$wait()
-  expect_true(dir.exists(file.path(tmp, "lib2", "targetpkg")))
+  expect_true(
+    dir.exists(file.path(tmp, "lib2", "targetpkg")),
+    info = paste(readLines(file.path(tmp, "install2.log")), collapse = "\n")
+  )
 })
 
 test_that("check_dependencies and as_pkg_dependencies accept all documented input", { # nolint
