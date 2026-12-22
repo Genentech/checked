@@ -362,13 +362,54 @@ rcmdcheck_to_json <- function(rcheck, file = NULL) {
 
 
 rcmdcheck_from_json <- function(file) {
-  stopifnot(file.exists(file))
+  # A missing file means the check process ended without producing parsable
+  # results (e.g. it was killed or R CMD build failed). For a validation
+  # workflow silently dropping such package would be dangerous, hence fail
+  # loudly but with an actionable message instead of a bare assertion.
+  if (!file.exists(file)) {
+    stop(
+      sprintf(
+        paste0(
+          "R CMD check results not found: '%s'. The check process likely ",
+          "ended before results could be parsed (e.g. R CMD build failed or ",
+          "the process was killed). Inspect the corresponding check output ",
+          "directory."
+        ),
+        file
+      ),
+      call. = FALSE
+    )
+  }
 
   parsed <- jsonlite::fromJSON(file)
-  structure(
+  check <- structure(
     if (is.character(parsed)) jsonlite::fromJSON(parsed) else parsed,
     class = "rcmdcheck"
   )
+
+  incomplete_check_as_error(check)
+}
+
+# A check which could not be carried out (e.g. the package could not be
+# installed as one of its dependencies was not available) ends with a non-zero
+# status, but without any of the issues R CMD check reports. Read as it is, it
+# would be a check with nothing to report, so a package which cannot be checked
+# would look like a package which is fine. Hence it is reported as an error.
+incomplete_check_as_error <- function(check) {
+  status <- check$status
+  has_errors <- length(unlist(check$errors)) > 0L
+  if (isTRUE(status != 0) && !has_errors) {
+    check$errors <- sprintf(
+      paste0(
+        "checking that R CMD check ran to completion ... ERROR\n",
+        "R CMD check ended with exit status %s without reporting any issue, ",
+        "so it could not be carried out (for instance, the package or one of ",
+        "its dependencies could not be installed)."
+      ),
+      status
+    )
+  }
+  check
 }
 
 #' @export

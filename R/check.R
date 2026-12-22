@@ -49,6 +49,9 @@ NULL
 #'
 #' @inheritParams check_functions
 #' @inheritParams run
+#' @param revdeps `character` vector of names of the reverse dependencies to
+#'   check, matched exactly. By default all the reverse dependencies found in
+#'   `reverse_repos` are checked. See [`plan_rev_dep_checks()`].
 #'
 #' @inherit check_functions return
 #'
@@ -62,10 +65,15 @@ check_rev_deps <- function(
   repos = getOption("repos"),
   reverse_repos = repos,
   restore = TRUE,
+  revdeps = NULL,
   ...
 ) {
   checks <- checker$new(
-    plan_rev_dep_checks(path = path, repos = reverse_repos),
+    plan_rev_dep_checks(
+      path = path,
+      repos = reverse_repos,
+      revdeps = revdeps
+    ),
     n = n,
     output = output,
     lib.loc = lib.loc,

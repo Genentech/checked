@@ -42,7 +42,8 @@ lib(x, ...)
 
 \item{dir_hash}{unique identifier of the isolated library}
 
-\item{name}{human-readable subname of the isolated library}
+\item{name}{human-readable subname of the isolated library. Not used for
+isolation levels with a name, as these are fully defined by it.}
 
 \item{lib.loc}{Library paths, defaulting to \code{\link[=.libPaths]{.libPaths()}}.}
 }

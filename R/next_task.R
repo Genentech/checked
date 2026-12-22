@@ -126,6 +126,6 @@ start_task.check_task <- function(
     repos = task$repos,
     args = task$args,
     build_args = task$build_args,
-    env = task$env
+    env = isolate_libs_env(task$env)
   )
 }

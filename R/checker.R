@@ -218,14 +218,14 @@ checker <- R6::R6Class(
     #'
     #' Checks whether all the scheduled tasks were successfully executed.
     is_done = function() {
-      is_check_node <- is_check(V(self$graph)$task)
-      checks <- V(self$graph)[is_check_node]
-      if (length(checks) > 0) {
-        all(checks$status == STATUS$done)
+      is_check_node <- task_graph_kinds(self$graph) == "check"
+      statuses <- igraph::vertex_attr(self$graph, "status")
+      if (any(is_check_node)) {
+        all(statuses[is_check_node] == STATUS$done)
       } else {
         # If there is not a single check tasks, we need to make sure all
         # the task finished
-        all(V(self$graph)$status == STATUS$done)
+        all(statuses == STATUS$done)
       }
 
     },
@@ -265,13 +265,19 @@ checker <- R6::R6Class(
       private$start_node_meta_parents(node)
     },
 
+    # meta tasks which depend directly on the node
+    meta_parents = function(node) {
+      parents <- igraph::neighbors(self$graph, node, mode = "in")
+      if (length(parents) == 0L) {
+        return(parents)
+      }
+      kinds <- task_graph_kinds(self$graph)
+      parents[kinds[as.integer(parents)] == "meta"]
+    },
+
     start_node_meta_parents = function(node) {
       # start parent meta tasks recursively once a child starts
-      parent_nodes <- igraph::adjacent_vertices(self$graph, node, mode = "in")
-      parent_nodes <- unlist(parent_nodes, use.names = FALSE)
-      parent_nodes <- V(self$graph)[parent_nodes]
-      meta_parent_nodes <- parent_nodes[is_meta(parent_nodes$task)]
-      for (meta in meta_parent_nodes) {
+      for (meta in private$meta_parents(node)) {
         task_graph_package_status(self$graph, meta) <- STATUS$`in progress`
         private$start_node_meta_parents(meta)
       }
@@ -283,17 +289,15 @@ checker <- R6::R6Class(
     },
 
     finish_node_meta_parents = function(node) {
-      # parent meta tasks finish once _all_ children are finished
-      parent_nodes <- igraph::adjacent_vertices(self$graph, node, mode = "in")
-      parent_nodes <- unlist(parent_nodes, use.names = FALSE)
-      parent_nodes <- V(self$graph)[parent_nodes]
-      meta_parent_nodes <- parent_nodes[is_meta(parent_nodes$task)]
-      for (meta in meta_parent_nodes) {
+      # parent meta tasks finish once _all_ children are finished, which in
+      # turn can finish their own parents
+      for (meta in private$meta_parents(node)) {
         siblings_by_meta_parent <-
           igraph::adjacent_vertices(self$graph, meta, "out")
         for (siblings in siblings_by_meta_parent) {
           if (!all(siblings$status == STATUS$`done`)) next
           task_graph_package_status(self$graph, meta) <- STATUS$`done`
+          private$finish_node_meta_parents(meta)
         }
       }
     },

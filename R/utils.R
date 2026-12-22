@@ -12,18 +12,39 @@ as_vertex_name.default <- function(x, ...) {
 
 #' @export
 as_vertex_name.task <- function(x, ...) {
-  paste0(
-    hash(x, ...),
-    gsub("\\s+", "-", fmt(task = x, "-{action}-{package}", ansi = FALSE))
-  )
+  paste0(hash(x, ...), vertex_name_suffix(x))
 }
 
 #' @export
 as_vertex_name.local_check_meta_task <- function(x, ...) {
-  paste0(
-    hash(x, ...),
-    gsub("\\s+", "-", fmt(task = x, "-{action}", ansi = FALSE))
-  )
+  paste0(hash(x, ...), "-meta-checks")
+}
+
+# Equivalent of formatting `"-{action}-{package}"` with `fmt()`, but without
+# going through 'cli', which made naming of a single vertex orders of magnitude
+# slower than hashing it and was a dominant cost of building task graphs.
+vertex_name_suffix <- function(x) {
+  package <- x$origin$package %||% ""
+  gsub("\\s+", "-", paste0("-", vertex_task_type(x), "-", package))
+}
+
+vertex_task_type <- function(x) {
+  UseMethod("vertex_task_type")
+}
+
+#' @export
+vertex_task_type.default <- function(x) {
+  sub("_task$", "", class(x)[[1]])
+}
+
+#' @export
+vertex_task_type.rev_dep_dep_meta_task <- function(x) {
+  "meta revdeps of"
+}
+
+#' @export
+vertex_task_type.rev_dep_check_meta_task <- function(x) {
+  paste("meta revdep", x$revdep, "of")
 }
 
 hash <- function(x, n = 12) {

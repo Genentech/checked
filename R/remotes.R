@@ -50,8 +50,14 @@ remotes_graph.install_task <- function(x, ..., dependencies = TRUE) {
   if (length(remote_tasks) == 0) return(igraph::make_empty_graph())
   remote_tasks_names <- vcapply(remote_tasks, package)
 
+  # Dependencies have to be resolved with the same restriction which is later
+  # used to filter them. Resolving all of them first and filtering afterwards
+  # would not work, as a dependency declared under more than one type is
+  # reduced to the strongest declaration, which may be one that is not allowed
+  # (e.g. `Imports` when only `Suggests` are requested), and dependency types
+  # which are not part of the default set (`Enhances`) would never be found.
+  x_deps <- pkg_deps(x$origin, dependencies = dependencies)
   dependencies <- as_pkg_dependencies(dependencies)$direct
-  x_deps <- pkg_deps(x$origin)
   x_remote_deps <- x_deps[x_deps$package == package(x) &
                             x_deps$name %in% remote_tasks_names &
                             x_deps$type %in% dependencies, ]
@@ -130,7 +136,7 @@ get_remote_package_source <- function(remote) {
   tmp <- remotes::remote_download(remote, quiet = TRUE)
   if (endsWith(tmp, ".tar.gz")) {
     tmp2 <- tempfile()
-    untar(tmp, exdir = tmp2)
+    utils::untar(tmp, exdir = tmp2)
     tmp <- if (file.exists(file.path(tmp, "DESCRIPTION"))) {
       tmp2
     } else {

@@ -7,7 +7,8 @@
 plan_rev_dep_checks(
   path,
   repos = getOption("repos"),
-  remotes_dependencies = TRUE
+  remotes_dependencies = TRUE,
+  revdeps = NULL
 )
 }
 \arguments{
@@ -18,6 +19,12 @@ plan_rev_dep_checks(
 \item{remotes_dependencies}{A vector of length one or a named list.
 Compatible with \code{\link{as_pkg_dependencies}}. Used to filter out remotes
 dependencies.}
+
+\item{revdeps}{\code{character} vector of names of the reverse dependencies to
+check, matched exactly. By default (\code{NULL}) all the reverse dependencies
+found in \code{repos} are checked. Useful when only a few of them matter, for
+instance the ones maintained by the developer of the package. Names which
+are not reverse dependencies of the package in \code{repos} are an error.}
 }
 \description{
 Generates a plan for running reverse dependency check for certain

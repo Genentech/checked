@@ -122,6 +122,28 @@ is_meta <- function(x) {
   is_type(x, "meta")
 }
 
+# Class of the task is checked a lot while orchestrating, and each of these
+# checks has to walk through all the tasks of the graph. The result only
+# depends on the task type, hence it is computed once and stored in the
+# graph ("kind" vertex attribute), with a fallback for graphs without it.
+task_kinds <- function(tasks) {
+  vcapply(tasks, function(task) {
+    if (is_check(task)) {
+      "check"
+    } else if (is_install(task)) {
+      "install"
+    } else if (is_meta(task)) {
+      "meta"
+    } else {
+      "other"
+    }
+  })
+}
+
+task_graph_kinds <- function(g) {
+  igraph::vertex_attr(g, "kind") %||% task_kinds(igraph::vertex_attr(g, "task"))
+}
+
 #' Create a task to run `R CMD check`
 #'
 #' @inheritParams rcmdcheck::rcmdcheck

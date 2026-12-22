@@ -17,6 +17,7 @@ install_process <- R6::R6Class(
       if (!dir.exists(lib)) dir.create(lib, recursive = TRUE)
       private$package <- pkgs
       self$log <- log
+      env <- isolate_libs_env(env)
       cmdargs <- options::opt("install_cmdargs")
       hooks <- if (any(c("--vanilla", "--no-init-file") %in% cmdargs)) {
         callr::r_process_options()$load_hook
@@ -73,7 +74,7 @@ install_process <- R6::R6Class(
     },
     get_r_exit_status = function() {
       res <- self$get_results_safe()
-      if (inherits(self$get_results_safe(), "callr_error")) {
+      if (inherits(res, "callr_error")) {
         1L
       } else if (any(is_install_failure_warning(res))) {
         1L
@@ -139,4 +140,29 @@ is_install_failure_warning <- function(w) {
 
   re <- paste0("(", paste0(patterns, collapse = "|"), ")")
   grepl(re, w)
+}
+
+#' Isolate library search path of a subprocess
+#'
+#' R builds the library search path from, among others, `R_LIBS`,
+#' `R_LIBS_USER` and `R_LIBS_SITE` environment variables. `callr` only takes
+#' care of `R_LIBS` (through `libpath`), so any site or user library of the
+#' parent process would leak into the subprocess and, through
+#' `utils::install.packages()`, into the spawned `R CMD INSTALL`. Isolation
+#' requires that a task can see only the libraries it was explicitly given
+#' (and the ones under `R_HOME`, which are always used by R).
+#'
+#' Setting these variables to an empty value is not enough as R treats them as
+#' unset and falls back to the defaults, hence they are pointed to a directory
+#' that never exists, which R silently drops from the library paths.
+#'
+#' @param env named `character` vector of environment variables.
+#' @return `env` with `R_LIBS_USER` and `R_LIBS_SITE` set to a non-existing
+#'   directory.
+#'
+#' @keywords internal
+isolate_libs_env <- function(env = NULL) {
+  void <- file.path(tempdir(), "checked-no-library")
+  env <- c(env, c("R_LIBS_USER" = void, "R_LIBS_SITE" = void))
+  env[!duplicated(names(env), fromLast = TRUE)]
 }

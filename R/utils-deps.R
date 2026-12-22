@@ -15,7 +15,7 @@
 #' @keywords internal
 as_pkg_dependencies <- function(x) {
   into_deptype_vec <- function(x) {
-    if (is.na(x)) {
+    if (length(x) == 1L && is.na(x)) {
       x <- "hard"
     } else if (identical(x, TRUE)) {
       x <- "most"
@@ -24,13 +24,20 @@ as_pkg_dependencies <- function(x) {
     }
 
     if ((is.character(x) || is.factor(x)) && length(x) > 0) {
-      x <- switch(x,
-        "all" = DEP,
-        "most" = DEP[c("Depends", "Imports", "LinkingTo", "Suggests")],
-        "hard" = DEP[c("Depends", "Imports", "LinkingTo")],
-        "soft" = DEP[c("Suggests", "Enhances")],
+      x <- as.character(x)
+      # Keywords are only meaningful on their own, whereas anything else is
+      # treated as a vector of dependency types.
+      x <- if (length(x) == 1L) {
+        switch(x,
+          "all" = DEP,
+          "most" = DEP[c("Depends", "Imports", "LinkingTo", "Suggests")],
+          "hard" = DEP[c("Depends", "Imports", "LinkingTo")],
+          "soft" = DEP[c("Suggests", "Enhances")],
+          DEP[x]
+        )
+      } else {
         DEP[x]
-      )
+      }
     }
 
     stopifnot(all(x %in% DEP))
@@ -78,8 +85,12 @@ pkg_dependencies <- function(
     version = na_version[c()]
   )
 
+  # The same package listed twice would be expanded twice
+  packages <- unique(packages)
+
   depth <- 0L
-  out <- list(list(proto_df))
+  processed <- character(0L)
+  out <- list(proto_df)
   while (length(packages) > 0L) {
     depth <- depth + 1L
     deptypes <- if (depth == 1L) dependencies$direct else dependencies$indirect
@@ -87,53 +98,120 @@ pkg_dependencies <- function(
     deptypes <- intersect(colnames(db), deptypes)
     depstrs <- safe_db_subset(db, packages, deptypes, drop = FALSE)
 
-    n <- length(out) + 1
-    out[[n]] <- Map(
-      package = rep(packages, times = length(deptypes)),
-      depstr = as.vector(depstrs),
-      deptype = rep(deptypes, each = length(packages)),
-      f = function(package, depstr, deptype) {
-        if (is.na(depstr)) return()
-        deps <- .tools$.split_dependencies(depstr)
-        out <- proto_df[seq_along(deps), , drop = FALSE]
+    # Every (package, dependency type) pair, with packages varying fastest.
+    # Dependency strings are parsed once per unique string and the level is
+    # assembled into a single data.frame, instead of one data.frame per pair.
+    pairs_package <- rep(packages, times = length(deptypes))
+    pairs_type <- rep(deptypes, each = length(packages))
+    parsed <- lapply(as.vector(depstrs), parse_dependency_string)
+    n_deps <- viapply(parsed, function(p) length(p$name))
 
-        if (NROW(out) == 0) return(out)
+    # Packages are marked as processed only if at least a single dependency
+    # type was inspected
+    new_processed <- pairs_package
 
-        out$package <- package
-        out$type <- DEP[deptype]
-        out$name <- vcapply(deps, `[[`, "name")
-        out$op <- vcapply(deps, function(i) i$op %||% NA_character_)
-        out$version <- mapply(
-          function(i) i$version %||% na_version,
-          deps,
-          USE.NAMES = FALSE,
-          SIMPLIFY = FALSE
-        )
+    if (sum(n_deps) > 0L) {
+      level <- proto_df[seq_len(sum(n_deps)), , drop = FALSE]
+      level$package <- rep(pairs_package, n_deps)
+      level$type <- DEP[rep(pairs_type, n_deps)]
+      level$name <- unlist(lapply(parsed, `[[`, "name"), use.names = FALSE)
+      level$op <- unlist(lapply(parsed, `[[`, "op"), use.names = FALSE)
+      level$version <- unlist(
+        lapply(parsed, `[[`, "version"),
+        recursive = FALSE,
+        use.names = FALSE
+      )
+      rownames(level) <- NULL
+      level <- drop_redundant_dependencies(level)
+      out[[length(out) + 1L]] <- level
+      new_deps <- level$name
+    } else {
+      new_deps <- character(0L)
+    }
 
-        # TODO: Although CRAN does not seem to officially support < and <=
-        # TODO: requirements for hard dependencies, as of 01.07.2025
-        # TODO: there is a singe package MatrixModels which specifies it.
-        # TODO: For now we decided to skip such requirements to assess
-        # TODO: the severity of this.
-        # Additionally, the current logic behind revdep check is to always
-        # use the latest available version in the repo, as this is the only
-        # way to reasonable assess satisfiability. Therefore constraints are
-        # ignored for now letting R CMD check and deps installation
-        # speak for itself. Subject for possible discussions in the future.
-        out <- out[!duplicated(out[, c("package", "name")]), ]
-        rownames(out) <- paste0(out$package, "-", out$name)
-        out
-      }
-    )
-
-    old_deps <- unlist(lapply(out, names))
-    new_deps <- unlist(lapply(out[[n]], `[[`, "name"))
-    packages <- setdiff(new_deps, c(old_deps, base_pkgs()))
+    processed <- c(processed, new_processed)
+    packages <- setdiff(new_deps, c(processed, base_pkgs()))
   }
 
-  out <- do.call(rbind, unlist(out, recursive = FALSE))
+  out <- do.call(rbind, out)
   rownames(out) <- NULL
   out
+}
+
+#' Drop redundant dependency declarations
+#'
+#' A package can declare the same dependency under more than one type, which
+#' is common (e.g. `Imports` and `LinkingTo` for 'Rcpp' like packages, in
+#' around 14% of CRAN packages) and legitimate. Each of these declarations
+#' would become a separate (parallel) edge of the task graph pointing to the
+#' same package, hence a single one is kept: the strongest one, as strong
+#' dependencies are the ones which block installation of a package, while any
+#' of them blocks the check. Order of the remaining rows is preserved.
+#'
+#' @param x `data.frame` as built by [`pkg_dependencies()`].
+#' @return `x` without redundant rows.
+#'
+#' @keywords internal
+drop_redundant_dependencies <- function(x) {
+  key <- paste(x$package, x$name, sep = "\r")
+  if (!anyDuplicated(key)) {
+    return(x)
+  }
+
+  strength <- match(
+    as.character(x$type),
+    c("Depends", "Imports", "LinkingTo", "Suggests", "Enhances")
+  )
+  by_strength <- order(strength)
+  redundant <- logical(length(key))
+  redundant[by_strength] <- duplicated(key[by_strength])
+  x <- x[!redundant, , drop = FALSE]
+  rownames(x) <- NULL
+  x
+}
+
+# Parsed dependency strings are a pure function of the string and a lot of
+# packages share them, so they are parsed only once.
+dependency_string_cache <- new.env(parent = emptyenv())
+
+parse_dependency_string <- function(depstr) {
+  if (is.na(depstr)) {
+    return(list(
+      name = character(0L),
+      op = character(0L),
+      version = list()
+    ))
+  }
+
+  cached <- dependency_string_cache[[depstr]]
+  if (!is.null(cached)) {
+    return(cached)
+  }
+
+  na_version <- package_version(NA_character_, strict = FALSE)
+  deps <- .tools$.split_dependencies(depstr)
+  name <- vcapply(deps, `[[`, "name")
+
+  # TODO: Although CRAN does not seem to officially support < and <=
+  # TODO: requirements for hard dependencies, as of 01.07.2025
+  # TODO: there is a singe package MatrixModels which specifies it.
+  # TODO: For now we decided to skip such requirements to assess
+  # TODO: the severity of this.
+  # Additionally, the current logic behind revdep check is to always
+  # use the latest available version in the repo, as this is the only
+  # way to reasonable assess satisfiability. Therefore constraints are
+  # ignored for now letting R CMD check and deps installation
+  # speak for itself. Subject for possible discussions in the future.
+  keep <- !duplicated(name)
+  deps <- deps[keep]
+
+  parsed <- list(
+    name = name[keep],
+    op = vcapply(deps, function(i) i$op %||% NA_character_),
+    version = lapply(deps, function(i) i$version %||% na_version)
+  )
+  dependency_string_cache[[depstr]] <- parsed
+  parsed
 }
 
 safe_db_subset <- function(db, r, c, drop = FALSE) {
