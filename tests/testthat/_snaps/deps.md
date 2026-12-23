@@ -4,7 +4,7 @@
       local_deps
     Output
          package     type       name   op version
-      1  checked  Depends          R   >= 3, 6, 2
+      1  checked  Depends          R   >= 4, 1, 0
       2  checked  Imports      callr <NA>        
       3  checked  Imports        cli <NA>        
       4  checked  Imports       glue <NA>        
@@ -18,7 +18,7 @@
       12 checked  Imports      utils   >= 3, 6, 2
       13 checked  Imports      tools <NA>        
       14 checked Suggests    remotes <NA>        
-      15 checked Suggests   testthat   >= 3, 0, 0
+      15 checked Suggests   testthat   >= 3, 3, 0
       16 checked Suggests visNetwork <NA>        
       17 checked Suggests      withr <NA>        
 
