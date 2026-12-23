@@ -81,7 +81,11 @@ check_process <- R6::R6Class(
       # if we stuck in this state for longer than 3 minutes we should
       # try to finish anyway, to prevent possible infinite loops.
       time_finished <- self$get_time_finish() %||% Sys.time()
-      if (checks[length(checks)] != "" ||
+      # NOTE: a process which died before any check was parsed has zero
+      # checks, in which case there is no "last check" to wait for.
+      last_check_reported <- length(checks) == 0L ||
+        !identical(as.character(checks[[length(checks)]]), "")
+      if (last_check_reported ||
             ((Sys.time() - time_finished) >= as.difftime(3, units = "mins"))) {
         self$save_results()
         private$cache_parsed_results()

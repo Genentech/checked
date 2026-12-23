@@ -10,7 +10,7 @@ lib_path(x, ..., .class = c())
 
 lib_path_default(.class = c())
 
-lib_path_isolated(.class = c())
+lib_path_isolated(.class = c(), name = NULL)
 }
 \arguments{
 \item{x}{A \code{\link[=pkg_origin]{pkg_origin()}} object used for default dispatch.}
@@ -18,6 +18,12 @@ lib_path_isolated(.class = c())
 \item{...}{Additional values}
 
 \item{.class}{An optional subclass, used primarily for dispatch.}
+
+\item{name}{Name of the isolation level. Tasks which are given the same
+name share a library (and so can see each other), which is meant for
+packages that can only be built against each other, like a package under
+development and the packages which depend on it. By default (\code{NULL}) each
+task is a level of its own.}
 }
 \description{
 A description of where packages should be installed. This object provides

@@ -40,9 +40,30 @@ lib_path_default <- function(.class = c()) {
   structure(list(), class = c(.class, "lib_path_default"))
 }
 
+#' @param name Name of the isolation level. Tasks which are given the same
+#'   name share a library (and so can see each other), which is meant for
+#'   packages that can only be built against each other, like a package under
+#'   development and the packages which depend on it. By default (`NULL`) each
+#'   task is a level of its own.
+#'
 #' @rdname lib_path
-lib_path_isolated <- function(.class = c()) {
-  structure(list(), class = c(.class, "lib_path_isolated"))
+lib_path_isolated <- function(.class = c(), name = NULL) {
+  if (!is.null(name)) check_lib_name(name)
+  structure(list(name = name), class = c(.class, "lib_path_isolated"))
+}
+
+# Level names are directory names inside of the libraries root
+check_lib_name <- function(name) {
+  if (!is.character(name) || length(name) != 1L || is.na(name) ||
+        !nzchar(name) || grepl("[/\\\\]", name) ||
+        name %in% c(".", "..", "checker_lib")) {
+    stop(
+      "Name of isolation level has to be a single valid directory name, ",
+      "different from `checker_lib`.",
+      call. = FALSE
+    )
+  }
+  invisible(name)
 }
 
 #' @export
@@ -61,7 +82,8 @@ is_lib_path_default <- function(task) {
 #' @param lib.loc Library paths, defaulting to [`.libPaths()`].
 #' @param lib.root A root directory for the isolated library.
 #' @param dir_hash unique identifier of the isolated library
-#' @param name human-readable subname of the isolated library
+#' @param name human-readable subname of the isolated library. Not used for
+#'   isolation levels with a name, as these are fully defined by it.
 #'
 #' @keywords internal
 lib <- function(x, ...) {
@@ -90,6 +112,12 @@ lib.lib_path_isolated <- function(
   dir_hash = hash(Sys.time(), n = 8),
   name = ""
 ) {
+  # Named isolation level is a library shared by all the tasks of the level,
+  # whereas without it each task has a library of its own
+  if (!is.null(x$name)) {
+    return(file.path(lib.root, x$name))
+  }
+
   dirname <- if (nzchar(name)) {
     paste0(name, "-", dir_hash)
   } else {

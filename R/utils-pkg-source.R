@@ -11,12 +11,14 @@ strip_src_contrib <- function(x, repos) {
 }
 
 check_dependencies <- function(dependencies) {
-  is_all <- isTRUE(dependencies)
-  is_strong <- length(dependencies) == 1 && is.na(dependencies)
+  is_all <- isTRUE(dependencies) ||
+    (is.character(dependencies) && identical(dependencies, "all"))
+  is_strong <- (length(dependencies) == 1 && is.na(dependencies)) ||
+    (is.character(dependencies) && identical(dependencies, "strong"))
 
-  dependencies <- if (dependencies == "all" || is_all) {
+  dependencies <- if (is_all) {
     as.character(unlist(DEP))
-  } else if (dependencies == "strong" || is_strong) {
+  } else if (is_strong) {
     as.character(unlist(DEP_STRONG))
   } else if (is.character(dependencies)) {
     valid_deps <- dependencies %in% unlist(DEP)
@@ -58,7 +60,31 @@ fetch_package_source <- function(archive_url, destdir) {
   bn <- basename(archive_url)
   destfile <- file.path(destdir, bn)
   if (!file.exists(destfile)) {
-    utils::download.file(archive_url, destfile = destfile, quiet = TRUE)
+    # Download to a temporary name and move into place only on success, so
+    # an interrupted or failed download is never mistaken for a cached source.
+    tmpfile <- tempfile("download-", tmpdir = destdir, fileext = ".part")
+    on.exit(unlink(tmpfile), add = TRUE)
+    status <- tryCatch(
+      suppressWarnings(utils::download.file(
+        archive_url,
+        destfile = tmpfile,
+        quiet = TRUE,
+        mode = "wb"
+      )),
+      error = function(e) conditionMessage(e)
+    )
+    if (!identical(status, 0L) || !file.exists(tmpfile) ||
+          file.size(tmpfile) == 0) {
+      reason <- if (is.character(status)) paste0(": ", status) else ""
+      stop(sprintf(
+        "Failed to download package source from '%s'%s",
+        archive_url,
+        reason
+      ))
+    }
+    if (!file.rename(tmpfile, destfile)) {
+      stop(sprintf("Failed to store package source '%s'", destfile))
+    }
   }
   destfile
 }

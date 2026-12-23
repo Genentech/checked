@@ -176,3 +176,93 @@ test_that("check_rev_deps works for a package without a version in repos", {
   )
   expect_s3_class(g_i, "visNetwork")
 })
+
+test_that("plan_rev_dep_checks limits plan to the requested reverse dependencies", {
+  withr::local_options(list(pkgType = "source"))
+  path <- file.path(sources_new, "pkg.ok.error")
+
+  full <- plan_rev_dep_checks(path, repos = repo)
+  limited <- plan_rev_dep_checks(path, repos = repo, revdeps = "rev.both.ok")
+
+  checked_packages <- function(plan) {
+    tasks <- igraph::V(plan)$task
+    is_check_task <- vlapply(tasks, inherits, "check_task")
+    sort(unique(vcapply(tasks[is_check_task], package)))
+  }
+  expect_identical(
+    checked_packages(full),
+    c("rev.both.error", "rev.both.ok")
+  )
+  expect_identical(checked_packages(limited), "rev.both.ok")
+
+  # dev and release check of each reverse dependency are kept together
+  is_check_task <- vlapply(igraph::V(limited)$task, inherits, "check_task")
+  expect_identical(sum(is_check_task), 2L)
+
+  # the plan is a part of the full plan, so progress can be shared between them
+  expect_true(all(igraph::V(limited)$name %in% igraph::V(full)$name))
+  expect_lt(length(limited), length(full))
+
+  # default does not change, order of the request does not matter
+  expect_identical(
+    igraph::V(plan_rev_dep_checks(path, repos = repo, revdeps = NULL))$name,
+    igraph::V(full)$name
+  )
+  expect_identical(
+    igraph::V(plan_rev_dep_checks(
+      path, repos = repo, revdeps = c("rev.both.ok", "rev.both.error")
+    ))$name,
+    igraph::V(full)$name
+  )
+})
+
+test_that("plan_rev_dep_checks matches requested reverse dependencies exactly", {
+  withr::local_options(list(pkgType = "source"))
+  path <- file.path(sources_new, "pkg.ok.error")
+
+  # not a reverse dependency, including partial matches and other cases
+  for (name in c("rev.both", "REV.BOTH.OK", "pkg.none", "rev.both.ok ")) {
+    expect_error(
+      plan_rev_dep_checks(path, repos = repo, revdeps = name),
+      "Not reverse dependencies of 'pkg.ok.error'",
+      fixed = TRUE
+    )
+  }
+
+  # error lists what can be requested
+  expect_error(
+    plan_rev_dep_checks(path, repos = repo, revdeps = c("rev.both.ok", "nope")),
+    "'nope'.*Reverse dependencies found: 'rev.both.error', 'rev.both.ok'"
+  )
+
+  # nothing is silently checked for an empty or malformed request
+  expect_error(plan_rev_dep_checks(path, repos = repo, revdeps = character(0)))
+  expect_error(plan_rev_dep_checks(path, repos = repo, revdeps = NA_character_))
+  expect_error(plan_rev_dep_checks(path, repos = repo, revdeps = 1))
+
+  # a package without reverse dependencies cannot have any requested
+  expect_error(
+    plan_rev_dep_checks(
+      file.path(sources_new, "pkg.none"), repos = repo, revdeps = "rev.both.ok"
+    ),
+    "Reverse dependencies found: none"
+  )
+})
+
+test_that("check_rev_deps checks only the requested reverse dependencies", {
+  withr::local_options(list(pkgType = "source"))
+  design <- check_rev_deps(
+    file.path(sources_new, "pkg.ok.error"),
+    n = 1L,
+    repos = repo,
+    revdeps = "rev.both.error",
+    reporter = NULL
+  )
+
+  r <- results(design)
+  expect_length(r, 1L)
+  expect_length(r[[1]], 1L)
+  expect_match(names(r[[1]]), "rev.both.error", fixed = TRUE)
+  expect_s3_class(r[[1]][[1]], "rcmdcheck_rev_dep_results")
+  expect_gt(length(r[[1]][[1]]$errors$issues), 0L)
+})

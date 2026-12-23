@@ -1,4 +1,81 @@
-# checked 0.6.4
+# checked 0.9.0
+
+* Minimal R version is now 4.1.0 (`gregexec()` was already in use, which comes
+  with that version) and minimal `testthat` version is 3.3.0. `R CMD check`
+  also runs on the previous release of R (`oldrel-1`).
+
+* Log of each installation has `[checked]` records of what the installation
+  could see: the package, the library installed to, library paths of the install
+  process and `R_LIBS` handed to `R CMD INSTALL`, followed (at the end) by the
+  library paths each R process started by `R CMD INSTALL` really had at its
+  start. They are written also when the installation fails.
+
+* Processes which installation starts (`R CMD INSTALL`) no longer read the user
+  level `.Renviron` and profile, nor the site level files inherited from an
+  outer process (like `callr` started by `rcmdcheck`). They could add libraries
+  a task was not given (via `R_LIBS_USER`, `R_LIBS` or `.libPaths()`), or reset
+  the ones it was given, which made installs from source directories fail with
+  "dependency is not available" when run within `R CMD check` on Windows.
+
+* `lib_path_isolated()` gains `name`: tasks with the same name share an
+  isolation level, that is a library. The package under test is installed to
+  levels `dev-<hash>` and `release-<hash>`, together with the packages which
+  have to be built against it. Before, such packages were installed against
+  the release version into the shared library, visible to every check, and a
+  failed installation of the development version was silently replaced with
+  the release one.
+
+* Check which could not be carried out (e.g. a dependency could not be
+  installed) is reported as an error in results instead of as a clean check.
+
+* Soft dependency cycles (e.g. a package suggesting its reverse dependency) no
+  longer leave tasks nothing needs in the task graph, nor duplicate edges.
+
+* Tasks which are not needed anymore after replacing a package with the one from
+  the plan (and their dependencies) are removed from the task graph. Before,
+  only the first level was, so with restricted dependency types unneeded
+  packages could be installed.
+
+* Cycles of hard dependencies are reported with the packages involved.
+
+* Completion of meta tasks is propagated to the root of the task graph.
+
+* `plan_rev_dep_checks()` and `check_rev_deps()` gain the `revdeps` argument,
+  a whitelist (matched exactly) of reverse dependencies to check. It is useful
+  when only some of them matter, e.g. the ones the developer maintains. Names
+  which are not reverse dependencies are an error. A plan for a subset shares
+  vertex names with the plan for all, so results can be restored between runs.
+
+* Install and check subprocesses no longer inherit `R_LIBS_USER` and
+  `R_LIBS_SITE` of the parent process, so tasks see only the libraries they
+  were explicitly given (and those under `R_HOME`).
+
+* `check_process` no longer fails when the process finishes before any check
+  was parsed.
+
+* `check_dependencies()` and `as_pkg_dependencies()` accept `NA` and vectors
+  of dependency types, as documented.
+
+* Package sources are downloaded to a temporary file and moved into place only
+  after a successful, binary-mode download.
+
+* Missing `result.json` now raises a descriptive error.
+
+* A dependency declared under more than one type (e.g. `Imports` and
+  `LinkingTo`) is now a single dependency of the strongest type. Previously
+  the parallel edges made task graph deduplication leave a duplicate install
+  task behind, e.g. the release version of the package under development
+  ending up in the shared library.
+
+* Remote dependencies are resolved with the requested dependency types, so
+  `Enhances` remotes are found and a restriction is not applied to an already
+  reduced set of declarations.
+
+* Planning and orchestration are several times faster on large reverse
+  dependency sets: vertex names are built without 'cli', dependency tables are
+  assembled once per level with cached parsing, package lookups use a lookup
+  table, and task graph deduplication and readiness are computed on whole edge
+  lists. Resulting graphs and task order are unchanged.
 
 * In `pkg_dependencies` don't fail if a dependency type is declared but no
   packages are specified.

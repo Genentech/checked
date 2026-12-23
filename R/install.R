@@ -17,6 +17,7 @@ install_process <- R6::R6Class(
       if (!dir.exists(lib)) dir.create(lib, recursive = TRUE)
       private$package <- pkgs
       self$log <- log
+      env <- isolate_libs_env(env)
       cmdargs <- options::opt("install_cmdargs")
       hooks <- if (any(c("--vanilla", "--no-init-file") %in% cmdargs)) {
         callr::r_process_options()$load_hook
@@ -30,6 +31,71 @@ install_process <- R6::R6Class(
           # If --vanilla set, libapths option is skipped, therefore
           # we make sure it is always set properly
           .libPaths(libpaths)
+          # `utils::install.packages()` runs `R CMD INSTALL`, which is a new
+          # R process, and it starts as any R does: reading Renviron and profile
+          # files, which can name libraries (`R_LIBS_USER`, `R_LIBS`,
+          # `.libPaths()`) which the task is not allowed to use, or replace the
+          # ones it was given. Which files are read is up to the environment this
+          # process inherited, e.g. user's `~/.Renviron`, or the site files
+          # of an outer `callr` process (`R_ENVIRON`, `R_PROFILE`), as when
+          # run within `R CMD check` started by `rcmdcheck`. Hence the user
+          # level files are empty and the site level ones are the default ones.
+          empty_startup_file <- tempfile("checked-empty-startup")
+          file.create(empty_startup_file)
+          Sys.setenv(R_ENVIRON_USER = empty_startup_file)
+          Sys.unsetenv(c("R_ENVIRON", "R_PROFILE"))
+
+          # Record what the installation can see, in the log of the installation.
+          # Which libraries a package is installed with decides, e.g., which
+          # version of a dependency it is loaded and built against, so it has to
+          # be possible to check it afterwards. What is logged is what this
+          # process was given and, as it is not necessarily the same, what each R
+          # process which `R CMD INSTALL` starts (it starts a few) really had:
+          # they run a startup profile, which writes their library paths to a
+          # file, which is added to the log at the end.
+          record_file <- tempfile("checked-libs-record")
+          record_hook <- tempfile("checked-libs-hook")
+          writeLines(
+            c(
+              "local({",
+              "  f <- Sys.getenv('CHECKED_LIBS_RECORD')",
+              "  if (nzchar(f)) cat(",
+              "    sprintf(",
+              "      '%s | %s\\n',",
+              "      paste(utils::head(commandArgs()[-1L], 3L), collapse = ' '),",
+              "      paste(.libPaths(), collapse = '|')",
+              "    ),",
+              "    file = f, append = TRUE",
+              "  )",
+              "})"
+            ),
+            record_hook
+          )
+          Sys.setenv(R_PROFILE_USER = record_hook, CHECKED_LIBS_RECORD = record_file)
+          local({
+            record <- function(what, value) {
+              cat(
+                sprintf("[checked] %s: %s\n", what, paste(value, collapse = "|"))
+              )
+            }
+            args <- list(...)
+            libp <- .libPaths()
+            libp <- libp[!libp %in% .Library]
+            record("installing", args[[1L]])
+            record("install library", args$lib)
+            record("library paths of the install process", .libPaths())
+            record("R_LIBS of R CMD INSTALL", libp)
+          })
+          on.exit(
+            if (file.exists(record_file)) {
+              cat(
+                "[checked] R processes started by R CMD INSTALL",
+                "(arguments | library paths at their start):\n"
+              )
+              cat(paste0("[checked]   ", readLines(record_file, warn = FALSE)), sep = "\n")
+            },
+            add = TRUE
+          )
           invisible(capture.output(withCallingHandlers(
             utils::install.packages(..., quiet = FALSE, verbose = TRUE),
             warning = function(w) {
@@ -73,7 +139,7 @@ install_process <- R6::R6Class(
     },
     get_r_exit_status = function() {
       res <- self$get_results_safe()
-      if (inherits(self$get_results_safe(), "callr_error")) {
+      if (inherits(res, "callr_error")) {
         1L
       } else if (any(is_install_failure_warning(res))) {
         1L
@@ -139,4 +205,29 @@ is_install_failure_warning <- function(w) {
 
   re <- paste0("(", paste0(patterns, collapse = "|"), ")")
   grepl(re, w)
+}
+
+#' Isolate library search path of a subprocess
+#'
+#' R builds the library search path from, among others, `R_LIBS`,
+#' `R_LIBS_USER` and `R_LIBS_SITE` environment variables. `callr` only takes
+#' care of `R_LIBS` (through `libpath`), so any site or user library of the
+#' parent process would leak into the subprocess and, through
+#' `utils::install.packages()`, into the spawned `R CMD INSTALL`. Isolation
+#' requires that a task can see only the libraries it was explicitly given
+#' (and the ones under `R_HOME`, which are always used by R).
+#'
+#' Setting these variables to an empty value is not enough as R treats them as
+#' unset and falls back to the defaults, hence they are pointed to a directory
+#' that never exists, which R silently drops from the library paths.
+#'
+#' @param env named `character` vector of environment variables.
+#' @return `env` with `R_LIBS_USER` and `R_LIBS_SITE` set to a non-existing
+#'   directory.
+#'
+#' @keywords internal
+isolate_libs_env <- function(env = NULL) {
+  void <- file.path(tempdir(), "checked-no-library")
+  env <- c(env, c("R_LIBS_USER" = void, "R_LIBS_SITE" = void))
+  env[!duplicated(names(env), fromLast = TRUE)]
 }

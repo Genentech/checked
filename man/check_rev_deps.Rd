@@ -12,6 +12,7 @@ check_rev_deps(
   repos = getOption("repos"),
   reverse_repos = repos,
   restore = TRUE,
+  revdeps = NULL,
   ...
 )
 }
@@ -38,6 +39,10 @@ sources to check and different when installing dependencies.}
 \item{restore}{\code{logical} indicating whether output directory should be
 unlinked before running checks. If \code{FALSE}, an attempt will me made to
 restore previous progress from the same \code{output}}
+
+\item{revdeps}{\code{character} vector of names of the reverse dependencies to
+check, matched exactly. By default all the reverse dependencies found in
+\code{reverse_repos} are checked. See \code{\link[=plan_rev_dep_checks]{plan_rev_dep_checks()}}.}
 
 \item{...}{Additional arguments passed to \code{\link[=run]{run()}}}
 }

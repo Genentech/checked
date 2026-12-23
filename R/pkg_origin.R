@@ -54,7 +54,8 @@ format.pkg_origin_remote <- function(x, ...) {
 #' @export
 #' @rdname pkg_origin
 pkg_origin_repo <- function(package, repos, ...) {
-  ap_pkg <- available_packages(repos = repos)[package, ]
+  ap <- available_packages(repos = repos)
+  ap_pkg <- ap[available_packages_row(ap, package), ]
 
   version <- package_version(ap_pkg["Version"])
   repo <- strip_src_contrib(ap_pkg["Repository"], repos = repos)
@@ -73,7 +74,9 @@ pkg_origin_repo <- function(package, repos, ...) {
 try_pkg_origin_repo <- function(package, repos, ...) {
   if (package %in% base_pkgs()) {
     pkg_origin_base(package, ...)
-  } else if (package %in% available_packages(repos = repos)[, "Package"]) {
+  } else if (!is.na(available_packages_row(
+    available_packages(repos = repos), package
+  ))) {
     pkg_origin_repo(package = package, repos = repos, ...)
   } else {
     pkg_origin_unknown(package = package, ...)
@@ -206,7 +209,11 @@ pkg_deps.pkg_origin_local <- function(
   )
   indirect_deps$depth <- rep.int("indirect", NROW(indirect_deps))
 
-  rbind(direct_deps, indirect_deps)
+  # The same dependency can be found both as a direct and as an indirect one,
+  # e.g. when a package suggests one which depends on it, and each would
+  # become a parallel edge of the task graph. Direct ones come first, so these
+  # are the ones to stay.
+  drop_redundant_dependencies(rbind(direct_deps, indirect_deps))
 }
 
 #' @export
