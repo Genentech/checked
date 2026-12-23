@@ -237,10 +237,12 @@ test_that("install_process logs which libraries the installation can see", {
   }
 
   # R processes which R CMD INSTALL started, all of which can load the
-  # dependency from where it is, and the one which loads the installed
-  # package (testing that it can be loaded) has the library of the installation
+  # dependency from where it is, and have the library of the installation. How
+  # many there are depends on the platform (R CMD INSTALL runs a few steps in
+  # separate processes on Unix, and on Windows it seems to do them in its own),
+  # but there is always the one which is R CMD INSTALL itself.
   processes <- recorded_libs(log)
-  expect_gte(length(processes), 2L)
+  expect_gte(length(processes), 1L)
   expect_true(all(vapply(processes, function(p) "dep_lib" %in% p, logical(1L))))
   expect_true(all(vapply(processes, function(p) "lib" %in% p, logical(1L))))
   # the log is written before the installation, so it is there when it fails
