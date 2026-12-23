@@ -1,5 +1,9 @@
 # checked 0.9.0
 
+* Minimal R version is now 4.1.0 (`gregexec()` was already in use, which comes
+  with that version) and minimal `testthat` version is 3.3.0. `R CMD check`
+  also runs on the previous release of R (`oldrel-1`).
+
 * Log of each installation has `[checked]` records of what the installation
   could see: the package, the library installed to, library paths of the install
   process and `R_LIBS` handed to `R CMD INSTALL`, followed (at the end) by the
