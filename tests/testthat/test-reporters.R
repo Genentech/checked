@@ -659,4 +659,43 @@ test_that("log heartbeat lists running tasks and checks waiting for sibling", {
   expect_false(grepl("waiting for sibling", out))
 })
 
+test_that("check_issue_counts prefers results of a finished check", {
+  levels <- c("", "NONE", "OK", "NOTE", "WARNING", "ERROR")
+  # parsed while reading the output the error was missed
+  parsed <- factor(c(a = "OK", b = "NOTE", c = "WARNING"), levels = levels)
+  process <- list(
+    get_checks = function() parsed,
+    get_counts = function() c(errors = 1L, warnings = 1L, notes = 1L)
+  )
+  expect_equal(
+    check_issue_counts(process),
+    c(errors = 1L, warnings = 1L, notes = 1L)
+  )
+
+  # results not available (yet): checks parsed so far are used
+  process$get_counts <- function() NULL
+  expect_equal(
+    check_issue_counts(process),
+    c(errors = 0L, warnings = 1L, notes = 1L)
+  )
+
+  # processes which do not know their results
+  process$get_counts <- NULL
+  expect_equal(
+    check_issue_counts(process),
+    c(errors = 0L, warnings = 1L, notes = 1L)
+  )
+})
+
+test_that("ansi status line of a finished check follows its results", {
+  checks <- factor(c(a = "OK", b = "WARNING"), levels = check_levels)
+  process <- fake_check_process(checks)
+  # the error was not seen when the output was parsed while it was read
+  process$get_counts <- function() c(errors = 1L, warnings = 1L, notes = 0L)
+  line <- cli::ansi_strip(format_status_line_ansi(process, width = 200))
+  expect_match(line, "\u2a2f") # error symbol
+  # columns: ok, notes, warnings, errors
+  expect_match(line, "\\s1\\s+0\\s+1\\s+1\\s")
+})
+
 options(pkgType = old)

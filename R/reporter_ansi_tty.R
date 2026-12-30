@@ -59,12 +59,35 @@ format_status_line_ansi.check_process <- function(
 
   msg <- cli::format_inline("{process_time}{check_time}{msg}")
   counts <- table(process$get_checks())
+  notes <- counts[["NOTE"]]
+  warnings <- counts[["WARNING"]]
+  errors <- counts[["ERROR"]]
+  # finished check is reported the way it is in the results
+  final <- if (
+    !process$is_alive() && !is_failed && is.function(process$get_counts)
+  ) {
+    process$get_counts()
+  }
+  if (!is.null(final)) {
+    notes <- final[["notes"]]
+    warnings <- final[["warnings"]]
+    errors <- final[["errors"]]
+    status <- if (errors > 0L) {
+      "ERROR"
+    } else if (warnings > 0L) {
+      "WARNING"
+    } else if (notes > 0L) {
+      "NOTE"
+    } else {
+      "OK"
+    }
+  }
   out <- cli_table_row(
     status = status,
     ok = counts[["NONE"]] + counts[["OK"]],
-    notes = counts[["NOTE"]],
-    warnings = counts[["WARNING"]],
-    errors = counts[["ERROR"]] + (is_failed && counts[["ERROR"]] == 0),
+    notes = notes,
+    warnings = warnings,
+    errors = errors + (is_failed && errors == 0),
     msg
   )
 

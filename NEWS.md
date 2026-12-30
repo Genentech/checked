@@ -23,6 +23,12 @@
   interrupted run no longer loops forever, and no blank line is printed when
   nothing failed.
 
+* `reporter_basic_tty()` and `reporter_ansi_tty()` report the numbers of errors,
+  warnings and notes of a finished check from its results (the same ones
+  `results()` returns), not from checks parsed while its output was being read,
+  which could miss an issue depending on how the output was split between reads
+  (seen as random differences of snapshots on Windows).
+
 * `reporter_basic_tty()`: details of a failed task are printed verbatim (curly
   braces in a message no longer break `cli` interpolation) and also for
   failed check tasks.

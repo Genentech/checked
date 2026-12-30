@@ -91,8 +91,7 @@ report_status.reporter_basic_tty <- function(reporter, checker, envir) {
             }
 
             if (is_check(node$task)) {
-              ewn <- c("ERROR", "WARNING", "NOTE")
-              ewn <- table(p$get_checks())[ewn]
+              ewn <- check_issue_counts(p)
             } else {
               ewn <- c(0, 0, 0)
             }

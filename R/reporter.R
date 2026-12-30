@@ -213,3 +213,18 @@ report_output_location <- function(checker) {
 conditionMessage_safe <- function(x) {
   if (inherits(x, "condition")) conditionMessage(x) else as.character(x)
 }
+
+# Numbers of errors, warnings and notes of a check process. Once the process
+# finished they come from its results, as reported later. Before that (or
+# when results are not available) from checks parsed so far.
+check_issue_counts <- function(process) {
+  final <- if (is.function(process$get_counts)) process$get_counts()
+  if (!is.null(final)) return(final)
+
+  parsed <- table(process$get_checks())
+  c(
+    errors = as.integer(parsed[["ERROR"]]),
+    warnings = as.integer(parsed[["WARNING"]]),
+    notes = as.integer(parsed[["NOTE"]])
+  )
+}
