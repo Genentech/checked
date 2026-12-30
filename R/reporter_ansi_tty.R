@@ -30,7 +30,20 @@ format_status_line_ansi.check_process <- function(
 
   msg <- ""
   status <- max(as.numeric(checks), -1)
-  if (length(checks) == 0) {
+  # a process which finished abnormally never reported its result, as a check
+  # which could not be carried out it is counted as an error, the same way
+  # it is when results are read
+  is_failed <- !process$is_alive() && process$get_r_exit_status() != 0
+  if (is_failed) {
+    msg <- "failed"
+    status <- "ERROR"
+    process_time <- cli::col_grey(process_time)
+  } else if (length(checks) == 0 && !process$is_alive()) {
+    # finished without reporting any check
+    msg <- "finished"
+    status <- "NONE"
+    process_time <- cli::col_grey(process_time)
+  } else if (length(checks) == 0) {
     # have not hit checks yet
     msg <- "starting ..."
     status <- process$spin()
@@ -46,12 +59,35 @@ format_status_line_ansi.check_process <- function(
 
   msg <- cli::format_inline("{process_time}{check_time}{msg}")
   counts <- table(process$get_checks())
+  notes <- counts[["NOTE"]]
+  warnings <- counts[["WARNING"]]
+  errors <- counts[["ERROR"]]
+  # finished check is reported the way it is in the results
+  final <- if (
+    !process$is_alive() && !is_failed && is.function(process$get_counts)
+  ) {
+    process$get_counts()
+  }
+  if (!is.null(final)) {
+    notes <- final[["notes"]]
+    warnings <- final[["warnings"]]
+    errors <- final[["errors"]]
+    status <- if (errors > 0L) {
+      "ERROR"
+    } else if (warnings > 0L) {
+      "WARNING"
+    } else if (notes > 0L) {
+      "NOTE"
+    } else {
+      "OK"
+    }
+  }
   out <- cli_table_row(
     status = status,
     ok = counts[["NONE"]] + counts[["OK"]],
-    notes = counts[["NOTE"]],
-    warnings = counts[["WARNING"]],
-    errors = counts[["ERROR"]],
+    notes = notes,
+    warnings = warnings,
+    errors = errors + (is_failed && errors == 0),
     msg
   )
 
@@ -307,7 +343,7 @@ reporter_ansi_tty_get_label_nchar <- function(
   ))
 
   labels <- unlist(lapply(output, function(x) format(x$label, justify = NULL)))
-  max(cli::ansi_nchar(labels))
+  max(0L, cli::ansi_nchar(labels))
 }
 
 #' @export
@@ -377,6 +413,11 @@ report_start_checks.reporter_ansi_tty <- function(
   }
 }
 
+# whether console width differs from the one the output was last drawn with
+ansi_width_changed <- function(reporter) {
+  !identical(reporter$width, cli::console_width())
+}
+
 #' @importFrom igraph V
 #' @export
 report_status.reporter_ansi_tty <- function(reporter, checker, envir) {
@@ -431,7 +472,7 @@ report_status.reporter_ansi_tty <- function(reporter, checker, envir) {
   }
 
   # if console width has changed, redraw all
-  if (identical(reporter$width, cli::console_width)) {
+  if (ansi_width_changed(reporter)) {
     reporter$buffer$updated <- TRUE
   }
 
@@ -487,40 +528,48 @@ report_status.reporter_ansi_tty <- function(reporter, checker, envir) {
 report_finalize.reporter_ansi_tty <- function(reporter, checker) {
   # Init buffer
   report_status(reporter, checker)
-  # Iterate until buffer is fully processed from final results
-  while (!all(!reporter$buffer$updated & reporter$buffer$final)) {
+  # Iterate until buffer is fully processed from final results. When the run
+  # was interrupted some tasks never finish, so the buffer never becomes final
+  # and the single pass above is all that can be reported.
+  v <- igraph::V(checker$graph)
+  is_complete <- all(v$status[is_meta(v$task)] >= STATUS$done)
+  is_buffered <- function() {
+    all(!reporter$buffer$updated & reporter$buffer$final)
+  }
+  while (is_complete && !is_buffered()) {
     report_status(reporter, checker)
   }
   cli::cli_progress_done(.envir = reporter$cli)
   cat(ansi_line_erase()) # clear lingering progress bar output
 
   # Display failures
-  failed_tasks <- checker$failed_tasks()
-  failed_packages <-
-    failed_tasks[vlapply(failed_tasks, function(x) is_install(x$task))]
-
-  failures_output <- vcapply(failed_packages, function(x) {
-    msg <- paste0(
-      cli_wrap_lines(cli::cli_fmt(cli::cli_alert_danger(
-        sprintf(
-          "%s package installation had non-zero exit status",
-          package(x$task[[1]])
-        )
-      ))),
-      collapse = "\n"
-    )
-    log <- paste0(
-      cli_wrap_lines(cli::cli_fmt(cli::cli_alert_danger(
-        sprintf("log: %s", x$process[[1]]$log)
-      ))),
-      collapse = "\n"
+  failures_output <- vcapply(failed_task_summaries(checker), function(x) {
+    alerts <- c(
+      sprintf("%s %s: %s", x$package, x$type, x$reason),
+      x$location
     )
     paste0(
-      msg, "\n", log
+      vcapply(alerts, function(alert) {
+        paste0(
+          cli_wrap_lines(cli::cli_fmt(
+            cli::cli_alert_danger(cli_escape(alert))
+          )),
+          collapse = "\n"
+        )
+      }),
+      collapse = "\n"
     )
   })
 
-  cat(failures_output, "\n")
+  if (length(failures_output) > 0L) {
+    cat(failures_output, sep = "\n")
+  }
+
+  # An interrupted run leaves the cursor at the end of the last drawn row
+  if (!is_complete) cat("\n")
+
+  # Last line, where to look for results
+  cat(report_output_location(checker), "\n", sep = "")
   cli::ansi_show_cursor()
 }
 

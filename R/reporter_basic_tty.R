@@ -67,15 +67,19 @@ report_status.reporter_basic_tty <- function(reporter, checker, envir) {
               )
             )
           } else if (p$get_r_exit_status() != 0) {
-            # checks processes don't have logs associated with it
-            failure_message <- if (inherits(p, "install_process")) {
-              paste(
-                p$get_results_safe(),
-                if (file.exists(p$log)) sprintf("\nfull log: '%s'", p$log),
-                sep = "\n",
-                collapse = "\n"
-              )
-            }
+            # details of the failure: where to look for the reason
+            summary <- failed_task_summary(node, checker$output)
+            failure_message <- paste(
+              c(
+                if (inherits(p, "install_process")) {
+                  conditionMessage_safe(p$get_results_safe())
+                } else {
+                  summary$reason
+                },
+                summary$location
+              ),
+              collapse = "\n"
+            )
             cli::cli_fmt(
               cli::cli_text(
                 "failed", cli::format_inline(fmt_count)
@@ -87,8 +91,7 @@ report_status.reporter_basic_tty <- function(reporter, checker, envir) {
             }
 
             if (is_check(node$task)) {
-              ewn <- c("ERROR", "WARNING", "NOTE")
-              ewn <- table(p$get_checks())[ewn]
+              ewn <- check_issue_counts(p)
             } else {
               ewn <- c(0, 0, 0)
             }
@@ -117,7 +120,7 @@ report_status.reporter_basic_tty <- function(reporter, checker, envir) {
       type <- format_task_type(node$task) # nolint (used via glue)
       prefix <- cli::col_cyan("[{format_time(time)}][{type}] ")
       cli::cli_text(prefix, "{.pkg {package(node$task)}} {status}")
-      if (!is.null(failure_message)) cli::cli_text(failure_message)
+      if (!is.null(failure_message)) cli::cli_verbatim(failure_message)
       reporter$status[[node$name]] <- node$status
     }
   }
@@ -129,6 +132,7 @@ report_finalize.reporter_basic_tty <- function(reporter, checker) {
   report_status(reporter, checker) # report completions of final processes
   time <- format_time(Sys.time() - reporter$time_start) # nolint (used via glue)
   cli::cli_text("Finished in {.time_taken {time}}")
+  cli::cli_verbatim(report_output_location(checker))
 }
 
 #' @export

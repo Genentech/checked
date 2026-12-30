@@ -106,6 +106,19 @@ check_process <- R6::R6Class(
       self$poll_output()
       private$parsed_checks
     },
+    # Numbers of errors, warnings and notes of the finished check, taken from
+    # the results parsed from the complete output, `NULL` if not available yet.
+    # Unlike `get_checks()`, which is parsed from the output while it is being
+    # read, it does not depend on how the output was split between reads.
+    get_counts = function() {
+      res <- private$parsed_results
+      if (is.null(res)) return(NULL)
+      vapply(
+        c(errors = "errors", warnings = "warnings", notes = "notes"),
+        function(i) length(unlist(res[[i]])),
+        integer(1L)
+      )
+    },
     spin = function() {
       if (length(private$parsed_checks) == 0) {
         private$spinners[["starting"]]$spin()
