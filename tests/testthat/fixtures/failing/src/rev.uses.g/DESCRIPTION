@@ -1,0 +1,8 @@
+Package: rev.uses.g
+Version: 1.0.0
+Title: Demo rev.uses.g
+Description: Dummy package for reporter tests.
+License: GPL-3
+Encoding: UTF-8
+Imports: pkg.target
+Authors@R: person('Dummy','Author',email='dummy@example.com',role=c('aut','cre'))

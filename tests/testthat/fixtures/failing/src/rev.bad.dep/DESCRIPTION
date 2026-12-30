@@ -1,0 +1,8 @@
+Package: rev.bad.dep
+Version: 1.0.0
+Title: Demo rev.bad.dep
+Description: Dummy package for reporter tests.
+License: GPL-3
+Encoding: UTF-8
+Imports: pkg.target, dep.bad
+Authors@R: person('Dummy','Author',email='dummy@example.com',role=c('aut','cre'))

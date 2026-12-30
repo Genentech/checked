@@ -1,0 +1,7 @@
+Package: pkg.target
+Version: 1.1.0
+Title: Demo pkg.target.dev
+Description: Dummy package for reporter tests.
+License: GPL-3
+Encoding: UTF-8
+Authors@R: person('Dummy','Author',email='dummy@example.com',role=c('aut','cre'))

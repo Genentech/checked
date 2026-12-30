@@ -1,3 +1,32 @@
+# checked 0.9.1
+
+* New `reporter_log_tty()`, now the default reporter wherever the ANSI reporter
+  cannot be used (e.g. the RStudio console). It only appends output like
+  `reporter_basic_tty()`, but prints one aligned line per finished task (no
+  separate "started" lines). A reverse dependency is reported as a single row
+  once both its development and release checks are done, together with
+  a verdict based on comparing the issues of both runs (not their counts):
+  `no new issues`, `new: ...` or `potential: ...`. After `heartbeat` seconds
+  (30 by default) without any output a status line lists the running tasks and
+  the checks waiting for their sibling. `reporter_basic_tty()` is unchanged
+  and remains available, e.g. for installation plans.
+
+* All tty reporters print where the results are saved
+  (`Results saved in: <output>`) as the last line, so it is easy to find them
+  when `output` is a temporary directory.
+
+* `reporter_ansi_tty()`: failures are listed also for check tasks which could not
+  be completed (with the directory of their output), not only for failed
+  installations; such a check is shown as failed with an error in its row,
+  instead of `starting ...` or a clean row. Redrawing on terminal resize works
+  (the width was compared with the function and never differed), finalizing an
+  interrupted run no longer loops forever, and no blank line is printed when
+  nothing failed.
+
+* `reporter_basic_tty()`: details of a failed task are printed verbatim (curly
+  braces in a message no longer break `cli` interpolation) and also for
+  failed check tasks.
+
 # checked 0.9.0
 
 * Minimal R version is now 4.1.0 (`gregexec()` was already in use, which comes

@@ -5,6 +5,7 @@
 \alias{reporter_ansi_tty}
 \alias{reporter_ansi_tty2}
 \alias{reporter_basic_tty}
+\alias{reporter_log_tty}
 \alias{reporter_default}
 \title{Check checker Runner Reporters}
 \usage{
@@ -14,6 +15,8 @@ reporter_ansi_tty2(...)
 
 reporter_basic_tty(checks_only = FALSE, ...)
 
+reporter_log_tty(heartbeat = 30, ...)
+
 reporter_default(checker = NULL)
 }
 \arguments{
@@ -21,6 +24,10 @@ reporter_default(checker = NULL)
 environment.}
 
 \item{checks_only}{whether basic tty reporter should report only check tasks.}
+
+\item{heartbeat}{\code{numeric} number of seconds without any output after which
+the log tty reporter prints a status line with running tasks. Use \code{Inf} to
+turn it off.}
 
 \item{checker}{checker object required to properly derive default reporter.}
 }
@@ -34,7 +41,9 @@ itegration.
 \details{
 \subsection{\code{\link[=reporter_default]{reporter_default()}}}{
 
-Automatically chooses an appropriate reporter based on the calling context.
+Automatically chooses an appropriate reporter based on the calling context:
+the ANSI one for reverse dependency checks in terminals which support it,
+the log one otherwise.
 }
 
 \subsection{\code{\link[=reporter_ansi_tty]{reporter_ansi_tty()}}}{
@@ -48,6 +57,16 @@ terminal as a web component.
 
 A line-feed reporter presenting output one line at a time, providing
 a reporter with minimal assumptions about terminal capabilities.
+}
+
+\subsection{\code{\link[=reporter_log_tty]{reporter_log_tty()}}}{
+
+A line-feed reporter which, like the basic one, only appends output, but
+prints one aligned line per finished task, which makes it easier to read.
+Reverse dependency checks are reported as a single row, once both the
+development and release checks are done, with a verdict based on comparing
+the issues of both runs. When nothing is printed for a while, a status line
+with running tasks is added.
 }
 }
 \concept{reporters}
