@@ -28,12 +28,22 @@ results(x)
 
     #> # praise reverse dependency check results (1c999505a831-meta-revdeps-of-praise) 
     #> 
-    #> testthat package R CMD check diff 
+    #> testthat (v3.3.2) package R CMD check diff 
     #> notes: OK 
     #> warnings: OK 
     #> errors: OK 
     #> 
-    #> goodpractice package R CMD check diff 
+    #> templr (v0.2-4) package R CMD check diff 
+    #> notes: OK 
+    #> warnings: OK 
+    #> errors: OK 
+    #> 
+    #> pkgcheck (v0.3.4) package R CMD check diff 
+    #> notes: OK 
+    #> warnings: OK 
+    #> errors: OK 
+    #> 
+    #> goodpractice (v1.2.0) package R CMD check diff 
     #> notes: OK 
     #> warnings: OK 
     #> errors: OK
@@ -52,10 +62,37 @@ checks run.
 
 ``` r
 library(checked)
-run("/home/dev/praise")
+check_rev_deps("/home/dev/praise", revdeps = c("templr", "goodpractice"))
 ```
 
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="man/figures/README/ansi-tty-example-dark.svg">
-<img src="man/figures/README/ansi-tty-example.svg" alt="" width="100%" />
-</picture>
+<img src="man/figures/README/log_tty_demo.gif" alt="Reverse dependency checks of praise reported by reporter_log_tty()" width="100%" />
+
+# Dependencies from `Remotes`
+
+Packages listed in the `Remotes` field of `DESCRIPTION` are resolved by
+`checked` itself (the `remotes` package is not used) and added to the
+plan as dependencies of the package that declares them, as long as they
+are also listed in `Depends`, `Imports`, `LinkingTo` or `Suggests`. This
+can be turned off with the `add_remotes` option. Entries are separated
+by commas (newlines are fine). Any entry may start with `pkg=` to name
+the package.
+
+| Source | Examples | Notes |
+|:---|:---|:---|
+| GitHub | `owner/repo`, `github::owner/repo`, `owner/repo@v1.0`, `owner/repo@<sha>`, `owner/repo/subdir@main`, `owner/repo#12`, `owner/repo@*release` | Tag, branch, commit, pull request, latest release and subdirectory. Authentication with `GITHUB_PAT` or `GITHUB_TOKEN`. |
+| GitHub URL | `https://github.com/owner/repo`, `git@github.com:owner/repo.git` | A `/tree/<ref>`, `/commit/<sha>` or `/pull/<n>` suffix is read as the ref. |
+| GitHub Enterprise | `github@ghe.example.com/api/v3::owner/repo@v1.0` | The host is the API root of the instance. It may contain a scheme, a port or a path prefix. |
+| GitLab | `gitlab::group/subgroup/repo@ref`, `gitlab@host::group/repo` | Nested groups and custom hosts. Authentication with `GITLAB_PAT`. |
+| Bitbucket | `bitbucket::owner/repo@ref` | Authentication with `BITBUCKET_USER` and `BITBUCKET_PASSWORD`. |
+| git | `git::https://host/repo.git@ref`, `git::git@host:owner/repo.git`, `git::file:///path/to/repo`, `git::/path/to/repo` | `@ref` is a tag, a branch or a full 40 character commit sha. Requires `git`, which uses its own credentials (ssh keys, credential helpers). |
+| svn | `svn::https://host/trunk` | Requires `svn`. |
+| URL | `url::https://host/pkg.tar.gz` | Archives: `tar.gz`, `tgz`, `tar`, `bz2`, `xz`, `zip`. |
+| local | `local::/path/to/dir`, `local::/path/to/pkg.tar.gz` | A source directory or an archive. |
+| Bioconductor | `bioc::S4Vectors`, `bioc::3.18/S4Vectors` | Cloned from the Bioconductor git server. Requires `git`. |
+| CRAN, bare names | `cran::pkg`, `pkg` | Not downloaded as a remote, resolved from the configured repositories. |
+
+A malformed list (for example a missing comma) or an unknown source type
+is an error, and an error raised while fetching a remote names the
+remote that failed. The `GITHUB_PAT` / `GITHUB_TOKEN` token is sent to
+every GitHub host listed in the `Remotes` field, so use a token which is
+acceptable for all of them.

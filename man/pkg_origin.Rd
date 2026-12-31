@@ -36,7 +36,10 @@ pkg_origin_archive(path = NULL, ...)
 \item{path}{path to the source of the package (either bundled or not). URLs
 are acceptable.}
 
-\item{remote}{remote object from the \code{remotes} package used to identify
+\item{remote}{remote specification string, as written in the \code{Remotes} field
+of a DESCRIPTION file (e.g. \code{"r-lib/cli@v3.6.0"}, \code{"gitlab::owner/repo"},
+\code{"git::https://host/repo.git@ref"}, \code{"url::https://host/pkg.tar.gz"},
+\code{"local::/path/to/pkg"}, \code{"pkg=owner/repo"}), used to identify and acquire
 non-standard packages.}
 }
 \description{

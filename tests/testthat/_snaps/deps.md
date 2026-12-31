@@ -12,12 +12,12 @@
       6  checked  Imports   jsonlite <NA>        
       7  checked  Imports    memoise <NA>        
       8  checked  Imports    options <NA>        
-      9  checked  Imports         R6 <NA>        
-      10 checked  Imports  rcmdcheck <NA>        
-      11 checked  Imports      rlang <NA>        
-      12 checked  Imports      utils   >= 3, 6, 2
-      13 checked  Imports      tools <NA>        
-      14 checked Suggests    remotes <NA>        
+      9  checked  Imports   processx <NA>        
+      10 checked  Imports         R6 <NA>        
+      11 checked  Imports  rcmdcheck <NA>        
+      12 checked  Imports      rlang <NA>        
+      13 checked  Imports      utils   >= 3, 6, 2
+      14 checked  Imports      tools <NA>        
       15 checked Suggests   testthat   >= 3, 3, 0
       16 checked Suggests visNetwork <NA>        
       17 checked Suggests      withr <NA>        
