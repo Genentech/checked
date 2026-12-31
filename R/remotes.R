@@ -114,12 +114,12 @@ get_remote_tasks.task <- function(x) {
 
 #' @export
 get_remote_tasks.pkg_origin_local <- function(x) {
-  pkgs <- .remotes()$extra_deps(as.package.remotes(x$source), "remotes")
+  remotes <- parse_remotes_field(read_remotes_field(x$source))
+  # packages from repositories (`cran::pkg`, bare names) are no remotes
+  remotes <- Filter(function(r) !identical(r$type, "cran"), remotes)
 
-  lapply(seq_len(NROW(pkgs)), function(i) {
-    install_task(
-      pkg_origin_remote(remote = pkgs$remote[[i]])
-    )
+  lapply(remotes, function(remote) {
+    install_task(pkg_origin_remote(remote = remote$spec))
   })
 }
 
@@ -129,28 +129,72 @@ get_remote_tasks.pkg_origin_remote <- function(x) {
   NextMethod()
 }
 
-get_remote_package_source <- function(remote) {
-  path <- file.path(path_remotes(), hash(remote))
-  if (file.exists(file.path(path, "DESCRIPTION"))) return(path)
-  dir_create(path)
-  tmp <- remotes::remote_download(remote, quiet = TRUE)
-  if (endsWith(tmp, ".tar.gz")) {
-    tmp2 <- tempfile()
-    utils::untar(tmp, exdir = tmp2)
-    tmp <- if (file.exists(file.path(tmp, "DESCRIPTION"))) {
-      tmp2
-    } else {
-      list.dirs(tmp2, full.names = TRUE, recursive = FALSE)
-    }
+read_remotes_field <- function(path) {
+  desc <- file.path(path, "DESCRIPTION")
+  if (!file.exists(desc)) {
+    return(character(0L))
   }
-  file.copy(
-    from = list.files(tmp, full.names = TRUE, recursive = FALSE),
-    to = path,
-    recursive = TRUE
+  fields <- read.dcf(desc, fields = "Remotes")
+  fields[!is.na(fields[, "Remotes"]), "Remotes"]
+}
+
+# Identity of what is downloaded, so that equivalent specifications share the
+# source (and the package name given in front of the entry is irrelevant)
+remote_cache_key <- function(remote) {
+  if (identical(remote$type, "local")) {
+    remote$path <- normalizePath(remote$path, mustWork = FALSE)
+  }
+  remote$spec <- NULL
+  remote$package <- NULL
+  remote
+}
+
+#' Acquire the source of a remote
+#'
+#' @param remote remote specification, as written in the `Remotes` field of a
+#'   DESCRIPTION file, e.g. `"r-lib/cli@v3.6.0"` or `"gitlab::owner/repo"`.
+#' @return path to a directory (unique for the remote and kept for the
+#'   duration of the session) with the source of the package.
+#' @noRd
+get_remote_package_source <- function(remote) {
+  parsed <- parse_remote(remote)
+  path <- file.path(path_remotes(), hash(remote_cache_key(parsed)))
+  if (file.exists(file.path(path, "DESCRIPTION"))) return(path)
+
+  staging <- tempfile("checked-remote-", tmpdir = path_remotes())
+  dir_create(staging)
+  on.exit(unlink(staging, recursive = TRUE), add = TRUE)
+
+  root <- tryCatch(
+    remote_fetch(parsed, staging),
+    error = function(e) {
+      stop(
+        "Failed to acquire remote '", parsed$spec, "':\n",
+        conditionMessage(e),
+        call. = FALSE
+      )
+    }
   )
+  if (!file.exists(file.path(root, "DESCRIPTION"))) {
+    stop(
+      "Remote '", parsed$spec, "' does not appear to be an R package ",
+      "(no DESCRIPTION).",
+      call. = FALSE
+    )
+  }
+
+  unlink(path, recursive = TRUE)
+  dir_create(path)
+  content <- list.files(root, all.files = TRUE, no.. = TRUE, full.names = TRUE)
+  content <- content[!basename(content) %in% c(".git", ".svn")]
+  copied <- file.copy(content, path, recursive = TRUE)
+  if (!all(copied)) {
+    unlink(path, recursive = TRUE)
+    stop("Could not copy the source of '", parsed$spec, "'.", call. = FALSE)
+  }
   path
 }
 
 remotes_permitted <- function() {
-  options::opt("add_remotes") && requireNamespace("remotes", quietly = TRUE)
+  isTRUE(options::opt("add_remotes"))
 }

@@ -7,7 +7,10 @@
 #' @param repos repository where package with given name should identified.
 #' @param path path to the source of the package (either bundled or not). URLs
 #' are acceptable.
-#' @param remote remote object from the `remotes` package used to identify
+#' @param remote remote specification string, as written in the `Remotes` field
+#'   of a DESCRIPTION file (e.g. `"r-lib/cli@v3.6.0"`, `"gitlab::owner/repo"`,
+#'   `"git::https://host/repo.git@ref"`, `"url::https://host/pkg.tar.gz"`,
+#'   `"local::/path/to/pkg"`, `"pkg=owner/repo"`), used to identify and acquire
 #'   non-standard packages.
 #' @param .class Additional subclasses.
 #' @param ... parameters passed to downstream constructors.
@@ -48,7 +51,7 @@ format.pkg_origin <- function(x, ...) {
 
 #' @export
 format.pkg_origin_remote <- function(x, ...) {
-  format(class(x$remote)[[1]])
+  as.character(x$remote)
 }
 
 #' @export

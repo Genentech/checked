@@ -1,6 +1,6 @@
 Package: checked
 Title: Systematically Run R CMD Checks
-Version: 0.9.1
+Version: 1.0.0
 Authors@R:
     c(
       person(
@@ -41,6 +41,7 @@ Imports:
     jsonlite,
     memoise,
     options,
+    processx,
     R6,
     rcmdcheck,
     rlang,
@@ -48,11 +49,8 @@ Imports:
     tools
 Roxygen: list(markdown = TRUE)
 Suggests:
-    remotes,
     testthat (>= 3.3.0),
     visNetwork,
     withr
-Config/Needs/website:
-    r-lib/asciicast
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.0.0

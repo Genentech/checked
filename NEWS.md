@@ -1,4 +1,45 @@
-# checked 0.9.1
+# checked 1.0.0
+
+* The `Remotes` field of DESCRIPTION is no longer handled by the `remotes`
+  package, which is not needed (nor used) anymore and has been removed from
+  `Suggests`. Entries are parsed by `checked` itself (same syntax as before:
+  `github`, `gitlab`, `bitbucket`, `git`, `svn`, `url`, `local`, `bioc`,
+  `owner/repo[/subdir][@ref|#pull|@*release]`, `pkg=`, custom hosts with
+  `type@host::`) and sources are downloaded with base R (libcurl) and the system
+  `git`/`svn` executables (run with `processx`, now in `Imports`), so
+  `add_remotes` does not depend on any package being installed.
+  `GITHUB_PAT`/`GITHUB_TOKEN`, `GITLAB_PAT` and
+  `BITBUCKET_USER`/`BITBUCKET_PASSWORD` are respected. New: zip archives, git
+  remotes given as plain paths, subdirectories of GitHub and Bitbucket
+  repositories, archives are unpacked safely and failures say which remote
+  failed. `cran::` entries and bare package names are left to repositories.
+
+* Remotes can be pinned to a tag, a branch or a commit (`owner/repo@<ref>`,
+  `git::<url>@<ref>`). `git::` remotes need the full 40 character sha, an
+  abbreviated one fails with a hint (GitHub tarballs accept both).
+
+* `Remotes` documentation: the README lists all accepted remote sources with
+  examples and the environment variables used for authentication.
+
+* For GitHub Enterprise the host after `github@` is the API root of the
+  instance, e.g. `github@ghe.example.com/api/v3::owner/repo`; it can contain a
+  scheme, a port or a path prefix. A token from `GITHUB_PAT`/`GITHUB_TOKEN` is
+  sent to every GitHub host in the `Remotes` field, `git::` remotes use the
+  credentials of the system `git` instead.
+
+* Acquired sources of remotes are cached for the whole R session, per
+  remote specification, so a branch or `HEAD` is not fetched again within a
+  session even if it moves. Remotes of a remote (its own `Remotes` field) are
+  resolved recursively, as before.
+
+* `format()` of a remote origin prints the remote specification. The internal
+  `as.package.remotes()` helper is removed together with the `remotes` package.
+
+* Bioconductor remotes (`bioc::pkg`, `bioc::<release>/pkg`) are cloned from the
+  Bioconductor git server; credentials in the specification are rejected.
+
+* `pkg_origin_remote(remote=)` takes the remote specification string (as in
+  `Remotes`) instead of a `remotes` remote object. This is a breaking change.
 
 * New `reporter_log_tty()`, now the default reporter wherever the ANSI reporter
   cannot be used (e.g. the RStudio console). It only appends output like
